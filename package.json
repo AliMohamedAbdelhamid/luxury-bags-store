@@ -7,6 +7,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:d1": "vitest run --config vitest.d1.config.mts",
     "build": "next build",
     "build:cf": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
@@ -14,10 +15,12 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply luxury-bags-store-db --local",
-    "db:smoke:local": "vitest run --config vitest.smoke.config.mts"
+    "db:smoke:local": "vitest run --config vitest.smoke.config.mts",
+    "auth:provision:local": "tsx scripts/provision-admin.ts"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
+    "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "next": "^16.4.6",
     "react": "^19.3.1",
@@ -31,6 +34,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.169.0"

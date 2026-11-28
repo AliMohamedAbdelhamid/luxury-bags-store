@@ -1,0 +1,3 @@
+export const MIN_AUTH_SECRET_LENGTH = 32;
+export const MIN_ADMIN_PASSWORD_LENGTH = 12;
+export const MAX_ADMIN_PASSWORD_LENGTH = 128;
