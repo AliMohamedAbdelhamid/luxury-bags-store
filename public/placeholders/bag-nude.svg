@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#F0E8DC"/>
+  <rect x="64" y="64" width="672" height="872" stroke="#B49A72" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="190" y="420" width="420" height="250" rx="4" fill="#D8C8B8" stroke="#795D50" stroke-width="3"/>
+  <path d="M190 430L400 555L610 430" stroke="#795D50" stroke-width="3"/>
+  <rect x="376" y="538" width="48" height="20" rx="2" fill="#B49A72"/>
+  <text x="400" y="840" text-anchor="middle" fill="#795D50" font-family="Georgia, serif" font-size="22" letter-spacing="4">PLACEHOLDER EDITORIAL 04</text>
+</svg>

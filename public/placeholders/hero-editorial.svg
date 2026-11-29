@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <rect width="1200" height="900" fill="#24201E"/>
+  <rect x="48" y="48" width="1104" height="804" stroke="#B49A72" stroke-opacity="0.4" stroke-width="1.5"/>
+  <circle cx="600" cy="430" r="220" stroke="#B49A72" stroke-opacity="0.35" stroke-width="1.5"/>
+  <path d="M510 390C510 305 548 260 600 260C652 260 690 305 690 390" stroke="#D8C8B8" stroke-width="9" stroke-linecap="round"/>
+  <path d="M435 395H765L795 650C796.5 663 786 675 773 675H427C414 675 403.5 663 405 650L435 395Z" fill="#795D50"/>
+  <path d="M435 395H765L750 490C710 524 655 542 600 542C545 542 490 524 450 490L435 395Z" fill="#8C6E60"/>
+  <rect x="576" y="524" width="48" height="24" rx="2" fill="#B49A72"/>
+  <text x="600" y="775" text-anchor="middle" fill="#D8C8B8" font-family="Georgia, serif" font-size="22" letter-spacing="5">QUIET LUXURY — HERO PLACEHOLDER</text>
+</svg>

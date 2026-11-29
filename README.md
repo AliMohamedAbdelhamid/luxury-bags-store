@@ -1,7 +1,7 @@
-# Luxury Bags Store — Foundation, Database & Authentication
+# Luxury Bags Store — Bilingual Storefront, Database & Infrastructure
 
 Commercial luxury women's leather handbag catalog and brand platform.  
-**Current Stage:** Milestone 2 (Database & Admin Authentication). Customer storefront and admin dashboard UI are scheduled for Milestones 3 and 4.
+**Current Stage:** Milestone 3 (Bilingual Storefront — unprefixed English `/` & Arabic RTL `/ar/`). Admin dashboard UI is scheduled for Milestone 4.
 
 ---
 
@@ -70,7 +70,11 @@ The schema is organized under `src/db/schema/` and exported through [`src/db/sch
    ```bash
    npm run db:migrate:local
    ```
-3. Verify local D1 schema, CRUD, and auth integration:
+3. Seed placeholder/demo bilingual storefront data into local D1 (optional, clearly marked placeholder content with `EGP` currency):
+   ```bash
+   npm run db:seed:demo:local
+   ```
+4. Verify local D1 schema, CRUD, and auth integration:
    ```bash
    npm run db:smoke:local
    npm run test:d1
@@ -114,6 +118,7 @@ npm run auth:provision:local
 | `npm run preview` | Build and start local Cloudflare Workers runtime via OpenNext/Wrangler |
 | `npm run db:generate` | Generate Drizzle SQL migrations |
 | `npm run db:migrate:local` | Apply migrations to local Wrangler D1 |
+| `npm run db:seed:demo:local` | Seed idempotent placeholder storefront data (`EGP` demo catalog) into local D1 |
 | `npm run auth:provision:local` | Provision initial admin account in local D1 via env vars |
 | `npm run deploy` | Build and deploy to Cloudflare Workers (blocked until real D1 ID; not run in M2) |
 

@@ -16,7 +16,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply luxury-bags-store-db --local",
     "db:smoke:local": "vitest run --config vitest.smoke.config.mts",
-    "auth:provision:local": "tsx scripts/provision-admin.ts"
+    "auth:provision:local": "tsx scripts/provision-admin.ts",
+    "db:seed:demo:local": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
