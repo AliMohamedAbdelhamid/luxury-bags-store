@@ -88,7 +88,15 @@ The schema is organized under `src/db/schema/` and exported through [`src/db/sch
 
 Public registration is disabled (`emailAndPassword.disableSignUp: true` plus a `databaseHooks.user.create.before` guard). No default admin account or hardcoded password exists in source code or migrations.
 
-To provision the initial administrator account in **local D1** after running `npm run db:migrate:local`:
+To provision or update your **local** administrator credentials interactively (email, display name, and masked password stored hashed in local D1, plus automatic gitignored `.dev.vars` generation):
+
+```bash
+npm run admin:setup:local
+```
+
+Re-run `npm run admin:setup:local` anytime to change your local administrator email or password (prior local sessions are revoked cleanly on credential update).
+
+For non-interactive / scripted local seeding via environment variables after `npm run db:migrate:local`:
 
 ```powershell
 $env:ADMIN_SEED_EMAIL="admin@your-domain.example"
@@ -119,6 +127,7 @@ npm run auth:provision:local
 | `npm run db:generate` | Generate Drizzle SQL migrations |
 | `npm run db:migrate:local` | Apply migrations to local Wrangler D1 |
 | `npm run db:seed:demo:local` | Seed idempotent placeholder storefront data (`EGP` demo catalog) into local D1 |
+| `npm run admin:setup:local` | Interactive local admin email/name/password setup + `.dev.vars` check |
 | `npm run auth:provision:local` | Provision initial admin account in local D1 via env vars |
 | `npm run deploy` | Build and deploy to Cloudflare Workers (blocked until real D1 ID; not run in M2) |
 

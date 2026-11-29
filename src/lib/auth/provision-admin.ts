@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { account, user } from "@/db/schema/auth";
+import { account, session, user } from "@/db/schema/auth";
 import { hashPassword } from "better-auth/crypto";
 import { MAX_ADMIN_PASSWORD_LENGTH, MIN_ADMIN_PASSWORD_LENGTH } from "./constants";
 
@@ -125,6 +125,122 @@ export async function provisionAdminUser(
     created: true,
     userId,
     email,
+    role: "admin",
+  };
+}
+
+export interface SetupLocalAdminResult {
+  action: "created" | "updated";
+  userId: string;
+  email: string;
+  name: string;
+  role: "admin";
+}
+
+/**
+ * Interactive local setup helper: creates the initial `"admin"` account or safely
+ * updates the existing `"admin"` account's email, display name, and hashed password
+ * while revoking stale sessions. Never alters or elevates non-admin user accounts.
+ */
+export async function setupLocalAdminAccount(
+  d1: D1Database,
+  rawInput: ProvisionAdminInput,
+): Promise<SetupLocalAdminResult> {
+  const { email, name, password } = assertValidAdminInput(rawInput);
+  const db = drizzle(d1, { schema: { user, account, session } });
+
+  const existingAdmin = await db
+    .select({ id: user.id, email: user.email })
+    .from(user)
+    .where(eq(user.role, "admin"))
+    .get();
+
+  const existingByEmail = await db
+    .select({ id: user.id, role: user.role })
+    .from(user)
+    .where(eq(user.email, email))
+    .get();
+
+  if (!existingAdmin) {
+    if (existingByEmail) {
+      throw new Error(
+        "This email belongs to a non-admin account. Refusing automatic role elevation.",
+      );
+    }
+
+    const created = await provisionAdminUser(d1, { email, name, password });
+    return {
+      action: "created",
+      userId: created.userId,
+      email: created.email,
+      name,
+      role: "admin",
+    };
+  }
+
+  if (existingByEmail && existingByEmail.id !== existingAdmin.id) {
+    throw new Error(
+      "That email already belongs to another account in local D1.",
+    );
+  }
+
+  const now = new Date();
+  const passwordHash = await hashPassword(password);
+
+  await db
+    .update(user)
+    .set({
+      email,
+      name,
+      emailVerified: true,
+      updatedAt: now,
+    })
+    .where(eq(user.id, existingAdmin.id))
+    .run();
+
+  const existingCredential = await db
+    .select({ id: account.id })
+    .from(account)
+    .where(
+      and(
+        eq(account.userId, existingAdmin.id),
+        eq(account.providerId, "credential"),
+      ),
+    )
+    .get();
+
+  if (existingCredential) {
+    await db
+      .update(account)
+      .set({
+        password: passwordHash,
+        updatedAt: now,
+      })
+      .where(eq(account.id, existingCredential.id))
+      .run();
+  } else {
+    await db
+      .insert(account)
+      .values({
+        id: randomUUID(),
+        accountId: existingAdmin.id,
+        providerId: "credential",
+        userId: existingAdmin.id,
+        password: passwordHash,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  }
+
+  // Revoke existing sessions whenever admin credentials rotate.
+  await db.delete(session).where(eq(session.userId, existingAdmin.id)).run();
+
+  return {
+    action: "updated",
+    userId: existingAdmin.id,
+    email,
+    name,
     role: "admin",
   };
 }

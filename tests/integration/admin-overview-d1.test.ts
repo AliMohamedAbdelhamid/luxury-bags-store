@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { createDb } from "@/db";
 import { account, rateLimit, user } from "@/db/schema/auth";
 import { collections, products, productVariants } from "@/db/schema/catalog";
 import { queryAdminOverviewData } from "@/lib/admin/overview";
 import { resolveAdminAccess } from "@/lib/auth/admin-access";
 import { createAuth } from "@/lib/auth/config";
+import { setupLocalAdminAccount } from "@/lib/auth/provision-admin";
+import { createIsolatedD1Proxy } from "./d1-isolated";
 
 const TEST_SECRET = "test-only-better-auth-secret-key-at-least-32-chars";
 const TEST_BASE_URL = "https://luxury-bags-store.example.workers.dev";
@@ -23,15 +24,13 @@ function extractCookieHeader(setCookieHeader: string | null): string {
 }
 
 describe("M4.1 admin auth flow & overview D1 integration", () => {
-  let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+  let proxy: Awaited<ReturnType<typeof createIsolatedD1Proxy>>;
   const cleanupProductIds: string[] = [];
   const cleanupCollectionIds: string[] = [];
   const cleanupUserIds: string[] = [];
 
   beforeAll(async () => {
-    proxy = await getPlatformProxy<{ DB: D1Database }>({
-      configPath: "./wrangler.jsonc",
-    });
+    proxy = await createIsolatedD1Proxy();
   });
 
   afterAll(async () => {
@@ -421,5 +420,98 @@ describe("M4.1 admin auth flow & overview D1 integration", () => {
     expect(resolveAdminAccess(afterLogout)).toEqual({
       status: "unauthenticated",
     });
+  });
+
+  it("creates and safely updates local admin credentials via setupLocalAdminAccount while revoking prior sessions", async () => {
+    const db = createDb(proxy.env.DB);
+    const existingAdmins = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.role, "admin"))
+      .all();
+
+    // Ensure no conflicting admin exists in this isolated test before testing first-time setup.
+    if (existingAdmins.length > 0) {
+      await db.delete(user).where(inArray(user.id, existingAdmins.map((a) => a.id))).run();
+    }
+
+    const suffix = randomUUID().slice(0, 8);
+    const email1 = `setup-a-${suffix}@test.local`;
+    const pass1 = `Str0ng!SetupOne-${suffix}`;
+    const email2 = `setup-b-${suffix}@test.local`;
+    const pass2 = `Str0ng!SetupTwo-${suffix}`;
+
+    const created = await setupLocalAdminAccount(proxy.env.DB, {
+      email: email1,
+      name: "Initial Admin",
+      password: pass1,
+    });
+    cleanupUserIds.push(created.userId);
+    expect(created.action).toBe("created");
+    expect(created.email).toBe(email1);
+
+    const auth = createAuth(
+      {
+        DB: proxy.env.DB,
+        BETTER_AUTH_SECRET: TEST_SECRET,
+        BETTER_AUTH_URL: TEST_BASE_URL,
+      },
+      { enableNextCookies: false },
+    );
+
+    const signIn1 = await auth.handler(
+      new Request(`${TEST_BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": `198.51.102.${Math.floor(Math.random() * 200) + 1}`,
+        },
+        body: JSON.stringify({ email: email1, password: pass1 }),
+      }),
+    );
+    expect(signIn1.status).toBe(200);
+    const oldCookie = extractCookieHeader(signIn1.headers.get("set-cookie"));
+
+    const updated = await setupLocalAdminAccount(proxy.env.DB, {
+      email: email2,
+      name: "Updated Admin",
+      password: pass2,
+    });
+    expect(updated.action).toBe("updated");
+    expect(updated.userId).toBe(created.userId);
+    expect(updated.email).toBe(email2);
+
+    // Prior session cookie must be invalidated upon credential rotation.
+    const oldSession = await auth.api.getSession({
+      headers: new Headers({ cookie: oldCookie }),
+    });
+    expect(resolveAdminAccess(oldSession)).toEqual({
+      status: "unauthenticated",
+    });
+
+    // Old credentials fail; new credentials succeed.
+    const staleAttempt = await auth.handler(
+      new Request(`${TEST_BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": `198.51.103.${Math.floor(Math.random() * 200) + 1}`,
+        },
+        body: JSON.stringify({ email: email2, password: pass1 }),
+      }),
+    );
+    expect(staleAttempt.status).toBe(401);
+
+    const freshAttempt = await auth.handler(
+      new Request(`${TEST_BASE_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": `198.51.104.${Math.floor(Math.random() * 200) + 1}`,
+        },
+        body: JSON.stringify({ email: email2, password: pass2 }),
+      }),
+    );
+    expect(freshAttempt.status).toBe(200);
   });
 });

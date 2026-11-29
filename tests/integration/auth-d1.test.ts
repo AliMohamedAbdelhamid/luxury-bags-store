@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { createDb } from "@/db";
 import { account, rateLimit, session, user } from "@/db/schema/auth";
 import { hashPassword } from "better-auth/crypto";
 import { createAuth } from "@/lib/auth/config";
 import { provisionAdminUser } from "@/lib/auth/provision-admin";
 import { AdminAuthError, assertAdminSession } from "@/lib/auth/session";
+import { createIsolatedD1Proxy } from "./d1-isolated";
 
 const TEST_SECRET = "test-only-better-auth-secret-key-at-least-32-chars";
 const TEST_BASE_URL = "https://luxury-bags-store.example.workers.dev";
@@ -22,13 +22,11 @@ function extractCookieHeader(setCookieHeader: string | null): string {
 }
 
 describe("Better Auth + local D1 integration security tests", () => {
-  let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+  let proxy: Awaited<ReturnType<typeof createIsolatedD1Proxy>>;
   const createdUserIds: string[] = [];
 
   beforeAll(async () => {
-    proxy = await getPlatformProxy<{ DB: D1Database }>({
-      configPath: "./wrangler.jsonc",
-    });
+    proxy = await createIsolatedD1Proxy();
   });
 
   afterAll(async () => {

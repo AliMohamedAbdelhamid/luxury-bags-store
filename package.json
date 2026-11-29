@@ -17,6 +17,7 @@
     "db:migrate:local": "wrangler d1 migrations apply luxury-bags-store-db --local",
     "db:smoke:local": "vitest run --config vitest.smoke.config.mts",
     "auth:provision:local": "tsx scripts/provision-admin.ts",
+    "admin:setup:local": "tsx scripts/admin-setup.ts",
     "db:seed:demo:local": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
