@@ -7,7 +7,7 @@ import {
   resolveAdminAccess,
   sanitizeAdminNextPath,
 } from "@/lib/auth/admin-access";
-import { getAdminSession } from "@/lib/auth/session";
+import { getSafeAdminSessionLookup } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Admin Sign In",
@@ -18,13 +18,36 @@ export default async function AdminLoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const [{ next, error }, sessionData] = await Promise.all([
+  const [{ next, error }, sessionLookup] = await Promise.all([
     searchParams,
-    getAdminSession(),
+    getSafeAdminSessionLookup(),
   ]);
 
+  if (sessionLookup.status === "misconfigured") {
+    return (
+      <div className="admin-auth-screen">
+        <div className="admin-auth-card">
+          <div>
+            <p className="eyebrow">Configuration Required</p>
+            <h1 className="admin-page-title">Admin Auth Not Configured</h1>
+            <p className="admin-page-subtitle">{sessionLookup.message}</p>
+          </div>
+          <div className="admin-alert" role="alert">
+            Configure <code>BETTER_AUTH_SECRET</code> (32+ random characters)
+            and <code>BETTER_AUTH_URL</code> in local <code>.dev.vars</code>{" "}
+            for Wrangler preview (or Cloudflare Worker secrets in production),
+            then restart preview.
+          </div>
+          <Link href="/" className="admin-storefront-link">
+            Back to Public Storefront
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const safeNext = sanitizeAdminNextPath(next);
-  const access = resolveAdminAccess(sessionData);
+  const access = resolveAdminAccess(sessionLookup.session);
 
   if (access.status === "authorized") {
     redirect(safeNext);

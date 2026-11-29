@@ -2,7 +2,12 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { createAuth, type AppAuth, type AuthRuntimeEnv } from "./config";
+import {
+  AuthConfigurationError,
+  createAuth,
+  type AppAuth,
+  type AuthRuntimeEnv,
+} from "./config";
 
 export type AdminSessionResult = Awaited<ReturnType<AppAuth["api"]["getSession"]>>;
 
@@ -78,4 +83,26 @@ export async function requireAdmin(
 ): Promise<NonNullable<AdminSessionResult>> {
   const sessionData = await getAdminSession(requestHeaders);
   return assertAdminSession(sessionData);
+}
+
+export type SafeAdminSessionLookup =
+  | { status: "ready"; session: AdminSessionResult }
+  | { status: "misconfigured"; message: string };
+
+/**
+ * Reads the Better Auth session for `/admin` SSR shells while distinguishing
+ * missing auth runtime configuration cleanly without weakening fail-closed checks.
+ */
+export async function getSafeAdminSessionLookup(
+  requestHeaders?: Headers,
+): Promise<SafeAdminSessionLookup> {
+  try {
+    const session = await getAdminSession(requestHeaders);
+    return { status: "ready", session };
+  } catch (error) {
+    if (error instanceof AuthConfigurationError) {
+      return { status: "misconfigured", message: error.message };
+    }
+    throw error;
+  }
 }

@@ -4,15 +4,20 @@ import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminSignOutButton } from "@/components/admin/AdminSignOutButton";
 import { resolveAdminAccess } from "@/lib/auth/admin-access";
-import { getAdminSession } from "@/lib/auth/session";
+import { getSafeAdminSessionLookup } from "@/lib/auth/session";
 
 export default async function AdminProtectedLayout({
   children,
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const sessionData = await getAdminSession();
-  const access = resolveAdminAccess(sessionData);
+  const sessionLookup = await getSafeAdminSessionLookup();
+
+  if (sessionLookup.status === "misconfigured") {
+    redirect("/admin/login");
+  }
+
+  const access = resolveAdminAccess(sessionLookup.session);
 
   if (access.status === "unauthenticated") {
     redirect("/admin/login");
