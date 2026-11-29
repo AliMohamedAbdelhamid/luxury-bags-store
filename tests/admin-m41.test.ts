@@ -61,11 +61,28 @@ describe("M4.1 admin authorization and redirect guards", () => {
 
   it("sanitizes next paths strictly to internal /admin targets", () => {
     expect(sanitizeAdminNextPath(undefined)).toBe("/admin");
-    expect(sanitizeAdminNextPath("https://evil.example/admin")).toBe("/admin");
-    expect(sanitizeAdminNextPath("//evil.example/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin/")).toBe("/admin/");
+    expect(sanitizeAdminNextPath("/admin/products")).toBe("/admin/products");
+    expect(sanitizeAdminNextPath("/admin/products?status=draft&page=2")).toBe(
+      "/admin/products?status=draft&page=2",
+    );
+
+    expect(sanitizeAdminNextPath("/admin-foo")).toBe("/admin");
     expect(sanitizeAdminNextPath("/products")).toBe("/admin");
     expect(sanitizeAdminNextPath("/admin/login")).toBe("/admin");
-    expect(sanitizeAdminNextPath("/admin/products")).toBe("/admin/products");
+    expect(sanitizeAdminNextPath("/admin/login?next=/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("https://evil.example/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("//evil.example/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("///evil.example/admin")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin\\evil")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin/%5cevil")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin/%5Cevil")).toBe("/admin");
+    expect(sanitizeAdminNextPath("/admin\r\nLocation: https://evil.example")).toBe(
+      "/admin",
+    );
+    expect(sanitizeAdminNextPath("/admin\nfoo")).toBe("/admin");
   });
 });
 

@@ -172,6 +172,51 @@ describe("M4.1 admin auth flow & overview D1 integration", () => {
           updatedAt: now,
         },
         {
+          id: `m41-var-oos-${suffix}`,
+          productId: pubProdId,
+          colorNameEn: "Black",
+          colorNameAr: "أسود",
+          colorHex: "#111111",
+          sku: `M41-VAR-OOS-${suffix}`,
+          stockQuantity: 0,
+          lowStockThreshold: 2,
+          availability: "out_of_stock",
+          isActive: true,
+          sortOrder: 1,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `m41-var-mto-${suffix}`,
+          productId: pubProdId,
+          colorNameEn: "Camel MTO",
+          colorNameAr: "جملي حسب الطلب",
+          colorHex: "#B49A72",
+          sku: `M41-VAR-MTO-${suffix}`,
+          stockQuantity: 1,
+          lowStockThreshold: 2,
+          availability: "made_to_order",
+          isActive: true,
+          sortOrder: 2,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: `m41-var-archprod-${suffix}`,
+          productId: archivedProdId,
+          colorNameEn: "Archived Low",
+          colorNameAr: "مؤرشف",
+          colorHex: "#24201E",
+          sku: `M41-VAR-ARCH-${suffix}`,
+          stockQuantity: 0,
+          lowStockThreshold: 2,
+          availability: "out_of_stock",
+          isActive: true,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
           id: `m41-var-inactive-${suffix}`,
           productId: pubProdId,
           colorNameEn: "Inactive Low",
@@ -182,7 +227,7 @@ describe("M4.1 admin auth flow & overview D1 integration", () => {
           lowStockThreshold: 2,
           availability: "out_of_stock",
           isActive: false,
-          sortOrder: 1,
+          sortOrder: 3,
           createdAt: now,
           updatedAt: now,
         },
@@ -206,7 +251,7 @@ describe("M4.1 admin auth flow & overview D1 integration", () => {
       baseline.counts.visibleCollections + 1,
     );
     expect(updated.counts.lowStockVariantsCount).toBe(
-      baseline.counts.lowStockVariantsCount + 1,
+      baseline.counts.lowStockVariantsCount + 2,
     );
 
     expect(
@@ -216,9 +261,29 @@ describe("M4.1 admin auth flow & overview D1 integration", () => {
     ).toBe(true);
     expect(
       updated.lowStockVariants.some(
+        (v) => v.variantId === `m41-var-oos-${suffix}`,
+      ),
+    ).toBe(true);
+    expect(
+      updated.lowStockVariants.some(
+        (v) => v.variantId === `m41-var-mto-${suffix}`,
+      ),
+    ).toBe(false);
+    expect(
+      updated.lowStockVariants.some(
+        (v) => v.variantId === `m41-var-archprod-${suffix}`,
+      ),
+    ).toBe(false);
+    expect(
+      updated.lowStockVariants.some(
         (v) => v.variantId === `m41-var-inactive-${suffix}`,
       ),
     ).toBe(false);
+    if (updated.counts.lowStockVariantsCount <= 10) {
+      expect(updated.lowStockVariants.length).toBe(
+        updated.counts.lowStockVariantsCount,
+      );
+    }
     expect(updated.recentProducts[0]?.id).toBe(pubProdId);
   });
 

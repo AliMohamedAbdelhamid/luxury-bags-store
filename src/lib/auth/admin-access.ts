@@ -32,21 +32,48 @@ export function resolveAdminAccess(
   }
 }
 
+const INTERNAL_ADMIN_ORIGIN = "https://admin.local";
+
 /**
- * Validates a post-login redirect target so open redirects outside `/admin` are rejected.
+ * Validates a post-login redirect target so only safe internal `/admin` routes
+ * (optionally with query parameters) are accepted.
  */
 export function sanitizeAdminNextPath(rawNext: string | null | undefined): string {
   if (!rawNext) {
     return "/admin";
   }
+
+  // Reject ASCII control characters (CR, LF, tab, null, etc.) before trimming/parsing.
+  if (/[\u0000-\u001f\u007f]/.test(rawNext)) {
+    return "/admin";
+  }
+
   const trimmed = rawNext.trim();
   if (
-    !trimmed.startsWith("/admin") ||
+    !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
-    trimmed.startsWith("/admin/login") ||
-    trimmed.includes("\\")
+    trimmed.includes("\\") ||
+    /%5c/i.test(trimmed)
   ) {
     return "/admin";
   }
-  return trimmed;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, INTERNAL_ADMIN_ORIGIN);
+  } catch {
+    return "/admin";
+  }
+
+  if (
+    parsed.origin !== INTERNAL_ADMIN_ORIGIN ||
+    parsed.pathname.startsWith("//") ||
+    (parsed.pathname !== "/admin" && !parsed.pathname.startsWith("/admin/")) ||
+    parsed.pathname === "/admin/login" ||
+    parsed.pathname.startsWith("/admin/login/")
+  ) {
+    return "/admin";
+  }
+
+  return `${parsed.pathname}${parsed.search}`;
 }

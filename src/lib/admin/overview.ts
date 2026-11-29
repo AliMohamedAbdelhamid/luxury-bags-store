@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, ne, or, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import {
   collections,
@@ -51,12 +51,33 @@ export interface AdminOverviewData {
 }
 
 /**
+ * Shared predicate for active variants needing inventory attention:
+ * - Requires an active variant belonging to a non-archived product.
+ * - Excludes `made_to_order` variants so low numeric stock never flags custom-order pieces.
+ * - Flags variants at/below threshold or explicitly marked `low_stock` / `out_of_stock`.
+ */
+function buildLowStockVariantPredicate() {
+  return and(
+    eq(productVariants.isActive, true),
+    ne(products.status, "archived"),
+    ne(productVariants.availability, "made_to_order"),
+    or(
+      lte(productVariants.stockQuantity, productVariants.lowStockThreshold),
+      eq(productVariants.availability, "low_stock"),
+      eq(productVariants.availability, "out_of_stock"),
+    ),
+  );
+}
+
+/**
  * Queries real catalog, collection, variant low-stock, and recent product update
  * metrics from D1. Does not fabricate metrics or mutate existing storefront data.
  */
 export async function queryAdminOverviewData(
   db: AppDatabase,
 ): Promise<AdminOverviewData> {
+  const lowStockWhere = buildLowStockVariantPredicate();
+
   const [
     productCountsRows,
     collectionCountsRow,
@@ -90,16 +111,8 @@ export async function queryAdminOverviewData(
         count: sql<number>`count(*)`,
       })
       .from(productVariants)
-      .where(
-        and(
-          eq(productVariants.isActive, true),
-          or(
-            lte(productVariants.stockQuantity, productVariants.lowStockThreshold),
-            eq(productVariants.availability, "low_stock"),
-            eq(productVariants.availability, "out_of_stock"),
-          ),
-        ),
-      )
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(lowStockWhere)
       .get(),
     db
       .select({
@@ -117,16 +130,7 @@ export async function queryAdminOverviewData(
       })
       .from(productVariants)
       .innerJoin(products, eq(productVariants.productId, products.id))
-      .where(
-        and(
-          eq(productVariants.isActive, true),
-          or(
-            lte(productVariants.stockQuantity, productVariants.lowStockThreshold),
-            eq(productVariants.availability, "low_stock"),
-            eq(productVariants.availability, "out_of_stock"),
-          ),
-        ),
-      )
+      .where(lowStockWhere)
       .orderBy(asc(productVariants.stockQuantity), desc(productVariants.updatedAt))
       .limit(10)
       .all(),
