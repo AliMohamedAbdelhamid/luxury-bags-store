@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { createDb } from "@/db";
 import {
   collections,
@@ -13,14 +12,13 @@ import {
   siteContent,
   storeSettings,
 } from "@/db/schema";
+import { createIsolatedD1Proxy } from "./d1-isolated";
 
 describe("local D1 schema, migrations, and catalog/site CRUD", () => {
-  let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+  let proxy: Awaited<ReturnType<typeof createIsolatedD1Proxy>>;
 
   beforeAll(async () => {
-    proxy = await getPlatformProxy<{ DB: D1Database }>({
-      configPath: "./wrangler.jsonc",
-    });
+    proxy = await createIsolatedD1Proxy();
   });
 
   afterAll(async () => {

@@ -53,6 +53,8 @@ export async function POST(request: Request) {
 
     const altEnRaw = formData.get("altEn");
     const altArRaw = formData.get("altAr");
+    const folderRaw = formData.get("folder");
+    const folder = folderRaw === "collections" ? "collections" : "products";
 
     const bytes = new Uint8Array(await fileEntry.arrayBuffer());
     const storage = await createServerMediaStorage();
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
       mimeType: fileEntry.type || "",
       altEn: typeof altEnRaw === "string" ? altEnRaw : null,
       altAr: typeof altArRaw === "string" ? altArRaw : null,
-      folder: "products",
+      folder,
     });
 
     return adminJson({ mediaAsset }, 201);

@@ -25,8 +25,7 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     id: "collections",
     label: "Collections",
     href: "/admin/collections",
-    enabled: false,
-    plannedPhase: "M4.4",
+    enabled: true,
   },
   {
     id: "inventory",

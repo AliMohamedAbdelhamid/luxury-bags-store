@@ -67,6 +67,7 @@ export interface AdminProductCollectionOption {
   nameEn: string;
   nameAr: string;
   isVisible: boolean;
+  isArchived: boolean;
 }
 
 export interface AdminProductListItem {
@@ -191,6 +192,7 @@ export async function queryAdminProductFormMeta(db: AppDatabase): Promise<{
         nameEn: collections.nameEn,
         nameAr: collections.nameAr,
         isVisible: collections.isVisible,
+        archivedAt: collections.archivedAt,
       })
       .from(collections)
       .orderBy(asc(collections.sortOrder), asc(collections.nameEn))
@@ -199,7 +201,14 @@ export async function queryAdminProductFormMeta(db: AppDatabase): Promise<{
 
   return {
     currency: settingsRow?.currency || "EGP",
-    collections: collectionRows,
+    collections: collectionRows.map((col) => ({
+      id: col.id,
+      slug: col.slug,
+      nameEn: col.nameEn,
+      nameAr: col.nameAr,
+      isVisible: col.isVisible,
+      isArchived: Boolean(col.archivedAt),
+    })),
   };
 }
 

@@ -888,21 +888,27 @@ export function AdminProductForm({
 
         <div className="admin-field">
           <span className="admin-label">Collections (Optional)</span>
-          {collections.length > 0 ? (
+          {collections.filter((col) => !col.isArchived || collectionIds.includes(col.id)).length > 0 ? (
             <div className="admin-collections-picker">
-              {collections.map((col) => (
-                <label key={col.id} className="admin-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={collectionIds.includes(col.id)}
-                    onChange={() => toggleCollection(col.id)}
-                  />
-                  <span>
-                    {col.nameEn}
-                    {!col.isVisible ? " (Hidden)" : ""}
-                  </span>
-                </label>
-              ))}
+              {collections
+                .filter((col) => !col.isArchived || collectionIds.includes(col.id))
+                .map((col) => (
+                  <label key={col.id} className="admin-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={collectionIds.includes(col.id)}
+                      onChange={() => toggleCollection(col.id)}
+                    />
+                    <span>
+                      {col.nameEn}
+                      {col.isArchived
+                        ? " (Archived)"
+                        : !col.isVisible
+                          ? " (Hidden)"
+                          : ""}
+                    </span>
+                  </label>
+                ))}
             </div>
           ) : (
             <div className="admin-empty-box">
