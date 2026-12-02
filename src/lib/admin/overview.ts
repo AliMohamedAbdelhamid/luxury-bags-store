@@ -35,6 +35,17 @@ export interface RecentProductUpdateItem {
   updatedAt: Date;
 }
 
+export interface LowStockStandaloneProductItem {
+  productId: string;
+  productSlug: string;
+  productNameEn: string;
+  productStatus: ProductStatus;
+  sku: string | null;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  availability: AvailabilityStatus;
+}
+
 export interface AdminOverviewData {
   currency: string;
   counts: {
@@ -45,8 +56,10 @@ export interface AdminOverviewData {
     totalCollections: number;
     visibleCollections: number;
     lowStockVariantsCount: number;
+    lowStockStandaloneProductsCount?: number;
   };
   lowStockVariants: LowStockVariantItem[];
+  lowStockStandaloneProducts?: LowStockStandaloneProductItem[];
   recentProducts: RecentProductUpdateItem[];
 }
 
@@ -77,6 +90,16 @@ export async function queryAdminOverviewData(
   db: AppDatabase,
 ): Promise<AdminOverviewData> {
   const lowStockWhere = buildLowStockVariantPredicate();
+  const standaloneLowStockWhere = and(
+    ne(products.status, "archived"),
+    ne(products.availability, "made_to_order"),
+    sql`NOT EXISTS (SELECT 1 FROM ${productVariants} pv WHERE pv.product_id = ${products.id})`,
+    or(
+      lte(products.stockQuantity, products.lowStockThreshold),
+      eq(products.availability, "low_stock"),
+      eq(products.availability, "out_of_stock"),
+    ),
+  );
 
   const [
     productCountsRows,
@@ -84,6 +107,8 @@ export async function queryAdminOverviewData(
     settingsRow,
     lowStockCountRow,
     lowStockRows,
+    standaloneLowStockCountRow,
+    standaloneLowStockRows,
     recentRows,
   ] = await Promise.all([
     db
@@ -136,6 +161,29 @@ export async function queryAdminOverviewData(
       .all(),
     db
       .select({
+        count: sql<number>`count(*)`,
+      })
+      .from(products)
+      .where(standaloneLowStockWhere)
+      .get(),
+    db
+      .select({
+        productId: products.id,
+        productSlug: products.slug,
+        productNameEn: products.nameEn,
+        productStatus: products.status,
+        sku: products.sku,
+        stockQuantity: products.stockQuantity,
+        lowStockThreshold: products.lowStockThreshold,
+        availability: products.availability,
+      })
+      .from(products)
+      .where(standaloneLowStockWhere)
+      .orderBy(asc(products.stockQuantity), desc(products.updatedAt))
+      .limit(10)
+      .all(),
+    db
+      .select({
         id: products.id,
         slug: products.slug,
         nameEn: products.nameEn,
@@ -170,8 +218,10 @@ export async function queryAdminOverviewData(
       totalCollections: Number(collectionCountsRow?.total ?? 0),
       visibleCollections: Number(collectionCountsRow?.visible ?? 0),
       lowStockVariantsCount: Number(lowStockCountRow?.count ?? 0),
+      lowStockStandaloneProductsCount: Number(standaloneLowStockCountRow?.count ?? 0),
     },
     lowStockVariants: lowStockRows,
+    lowStockStandaloneProducts: standaloneLowStockRows,
     recentProducts: recentRows,
   };
 }

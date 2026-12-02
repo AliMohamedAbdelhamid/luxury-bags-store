@@ -19,8 +19,7 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     id: "products",
     label: "Products",
     href: "/admin/products",
-    enabled: false,
-    plannedPhase: "M4.3",
+    enabled: true,
   },
   {
     id: "collections",
@@ -65,9 +64,21 @@ export function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname() || "/admin";
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [upcomingNotice, setUpcomingNotice] = useState<AdminNavSection | null>(
+    null,
+  );
 
   return (
     <div className="admin-layout">
+      {sidebarOpen ? (
+        <button
+          type="button"
+          className="admin-sidebar-backdrop"
+          aria-label="Close navigation menu"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
+
       <aside
         id="admin-sidebar"
         className="admin-sidebar"
@@ -89,17 +100,22 @@ export function AdminShell({
 
               if (!item.enabled) {
                 return (
-                  <span
+                  <button
                     key={item.id}
+                    type="button"
                     className="admin-nav-item admin-nav-disabled"
                     aria-disabled="true"
                     title={`${item.label} scheduled for ${item.plannedPhase}`}
+                    onClick={() => {
+                      setUpcomingNotice(item);
+                      setSidebarOpen(false);
+                    }}
                   >
                     <span>{item.label}</span>
                     {item.plannedPhase ? (
                       <span className="admin-soon-pill">{item.plannedPhase}</span>
                     ) : null}
-                  </span>
+                  </button>
                 );
               }
 
@@ -109,7 +125,10 @@ export function AdminShell({
                   href={item.href}
                   className="admin-nav-item"
                   data-active={active}
-                  onClick={() => setSidebarOpen(false)}
+                  onClick={() => {
+                    setUpcomingNotice(null);
+                    setSidebarOpen(false);
+                  }}
                 >
                   <span>{item.label}</span>
                 </Link>
@@ -156,7 +175,25 @@ export function AdminShell({
           </Link>
         </header>
 
-        <main className="admin-content">{children}</main>
+        <main className="admin-content">
+          {upcomingNotice ? (
+            <div className="admin-phase-notice" role="status" aria-live="polite">
+              <span>
+                <strong>{upcomingNotice.label}</strong> management is scheduled
+                for Milestone {upcomingNotice.plannedPhase ?? "upcoming"} and is
+                not yet active in M4.1.
+              </span>
+              <button
+                type="button"
+                className="admin-phase-dismiss"
+                onClick={() => setUpcomingNotice(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+          {children}
+        </main>
       </div>
     </div>
   );

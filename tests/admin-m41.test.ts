@@ -117,6 +117,8 @@ describe("M4.1 admin login, shell, and overview rendering", () => {
 
     expect(html).toContain('href="/admin"');
     expect(html).toContain('data-active="true"');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('type="button"');
     expect(html).toContain("Products");
     expect(html).toContain("Collections");
     expect(html).toContain("Inventory");

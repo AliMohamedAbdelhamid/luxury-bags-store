@@ -101,6 +101,8 @@ export const products = sqliteTable(
     availability: text("availability", { enum: AVAILABILITY_STATUSES })
       .notNull()
       .default("in_stock"),
+    stockQuantity: integer("stock_quantity").notNull().default(0),
+    lowStockThreshold: integer("low_stock_threshold").notNull().default(2),
     sortOrder: integer("sort_order").notNull().default(0),
     publishedAt: integer("published_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(timestampMsNow),

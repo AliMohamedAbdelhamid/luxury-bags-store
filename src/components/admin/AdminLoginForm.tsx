@@ -33,6 +33,7 @@ export function AdminLoginForm({
     try {
       const response = await fetch("/api/auth/sign-in/email", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
         },
@@ -45,6 +46,14 @@ export function AdminLoginForm({
       if (response.status === 429) {
         setError(
           "Too many sign-in attempts. Please wait a minute before trying again.",
+        );
+        setSubmitting(false);
+        return;
+      }
+
+      if (response.status === 403) {
+        setError(
+          "Sign-in request was rejected for this origin. Open the configured preview URL and try again.",
         );
         setSubmitting(false);
         return;

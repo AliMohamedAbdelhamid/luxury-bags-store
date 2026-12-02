@@ -15,6 +15,13 @@
       "when": 1795894987410,
       "tag": "0001_easy_bromley",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796190245664,
+      "tag": "0002_low_lifeguard",
+      "breakpoints": true
     }
   ]
 }

@@ -16,15 +16,33 @@ function formatShortTimestamp(dateValue: Date): string {
 }
 
 export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
-  const { counts, lowStockVariants, recentProducts, currency } = data;
+  const {
+    counts,
+    lowStockVariants,
+    lowStockStandaloneProducts = [],
+    recentProducts,
+    currency,
+  } = data;
+
+  const standaloneLowStockCount = counts.lowStockStandaloneProductsCount ?? 0;
 
   return (
     <div>
-      <header className="admin-page-head">
-        <h1 className="admin-page-title">Dashboard Overview</h1>
-        <p className="admin-page-subtitle">
-          Live D1 catalog, collection, and active variant inventory metrics.
-        </p>
+      <header className="admin-page-head admin-page-head-row">
+        <div>
+          <h1 className="admin-page-title">Dashboard Overview</h1>
+          <p className="admin-page-subtitle">
+            Live D1 catalog, collection, and inventory metrics.
+          </p>
+        </div>
+        <div className="admin-header-actions">
+          <Link href="/admin/products" className="button button-outline">
+            Manage Products
+          </Link>
+          <Link href="/admin/products/new" className="button button-primary">
+            New Product
+          </Link>
+        </div>
       </header>
 
       <section
@@ -54,33 +72,33 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
         </article>
 
         <article className="admin-stat-card">
-          <span className="admin-stat-label">Low-Stock Variants</span>
+          <span className="admin-stat-label">Low-Stock Items</span>
           <span className="admin-stat-value">
-            {counts.lowStockVariantsCount}
+            {counts.lowStockVariantsCount + standaloneLowStockCount}
           </span>
           <span className="admin-stat-note">
-            Active variants at/below threshold or marked low/out
+            {counts.lowStockVariantsCount} variant · {standaloneLowStockCount}{" "}
+            standalone
           </span>
         </article>
       </section>
 
       <div className="admin-panels-grid">
-        <section className="admin-panel" aria-label="Low-stock variants">
+        <section className="admin-panel" aria-label="Low-stock inventory">
           <div>
-            <h2 className="admin-panel-title">Low-Stock Variants</h2>
+            <h2 className="admin-panel-title">Low-Stock Variants &amp; Products</h2>
             <p className="admin-panel-note">
-              Tracks active color variants in `product_variants`. Standalone
-              product-level stock is scheduled for M4.3.
+              Tracks active variants and standalone products without double-counting.
             </p>
           </div>
 
-          {lowStockVariants.length > 0 ? (
+          {lowStockVariants.length > 0 || lowStockStandaloneProducts.length > 0 ? (
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead>
                   <tr>
                     <th>Product</th>
-                    <th>Variant</th>
+                    <th>Variant / Mode</th>
                     <th>Stock</th>
                     <th>Status</th>
                   </tr>
@@ -89,7 +107,12 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
                   {lowStockVariants.map((item) => (
                     <tr key={item.variantId}>
                       <td>
-                        <div>{item.productNameEn}</div>
+                        <Link
+                          href={`/admin/products/${item.productId}`}
+                          style={{ textDecoration: "underline" }}
+                        >
+                          {item.productNameEn}
+                        </Link>
                         {item.sku ? (
                           <div
                             style={{
@@ -115,6 +138,42 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
                           />
                           <span>{item.colorNameEn}</span>
                         </span>
+                      </td>
+                      <td>
+                        {item.stockQuantity} / {item.lowStockThreshold}
+                      </td>
+                      <td>
+                        <span
+                          className="admin-status-pill"
+                          data-tone={item.availability}
+                        >
+                          {item.availability}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {lowStockStandaloneProducts.map((item) => (
+                    <tr key={`standalone-${item.productId}`}>
+                      <td>
+                        <Link
+                          href={`/admin/products/${item.productId}`}
+                          style={{ textDecoration: "underline" }}
+                        >
+                          {item.productNameEn}
+                        </Link>
+                        {item.sku ? (
+                          <div
+                            style={{
+                              fontSize: "0.78rem",
+                              color: "var(--taupe)",
+                            }}
+                          >
+                            {item.sku}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td style={{ color: "var(--taupe)", fontSize: "0.82rem" }}>
+                        Standalone
                       </td>
                       <td>
                         {item.stockQuantity} / {item.lowStockThreshold}
@@ -163,16 +222,25 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
                   {recentProducts.map((item) => (
                     <tr key={item.id}>
                       <td>
+                        <Link
+                          href={`/admin/products/${item.id}`}
+                          style={{ textDecoration: "underline" }}
+                        >
+                          {item.nameEn}
+                        </Link>
                         {item.status === "published" ? (
-                          <Link
-                            href={`/products/${item.slug}`}
-                            style={{ textDecoration: "underline" }}
-                          >
-                            {item.nameEn}
-                          </Link>
-                        ) : (
-                          <span>{item.nameEn}</span>
-                        )}
+                          <div>
+                            <Link
+                              href={`/products/${item.slug}`}
+                              style={{
+                                fontSize: "0.76rem",
+                                color: "var(--taupe)",
+                              }}
+                            >
+                              Storefront ↗
+                            </Link>
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         <span
@@ -193,8 +261,14 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
             </div>
           ) : (
             <div className="admin-empty-box">
-              No products exist in the database yet. Product management is
-              scheduled for M4.3.
+              No products exist in the database yet.{" "}
+              <Link
+                href="/admin/products/new"
+                style={{ textDecoration: "underline" }}
+              >
+                Create your first product
+              </Link>
+              .
             </div>
           )}
         </section>
