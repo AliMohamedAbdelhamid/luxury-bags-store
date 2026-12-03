@@ -9,7 +9,10 @@ import {
   createServerMediaStorage,
   uploadProductMediaAsset,
 } from "@/lib/admin/media";
-import { MediaStorageError } from "@/lib/media/storage";
+import {
+  ADMIN_MAX_UPLOAD_MB,
+  MediaStorageError,
+} from "@/lib/media/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +49,7 @@ export async function POST(request: Request) {
     if (fileEntry.size > ADMIN_PRODUCT_MAX_UPLOAD_BYTES) {
       throw new MediaStorageError(
         "VALIDATION_ERROR",
-        "Image exceeds the 10 MB maximum upload size limit.",
+        `Image exceeds the ${ADMIN_MAX_UPLOAD_MB} MB maximum upload size limit.`,
         400,
       );
     }
@@ -54,14 +57,18 @@ export async function POST(request: Request) {
     const altEnRaw = formData.get("altEn");
     const altArRaw = formData.get("altAr");
     const folderRaw = formData.get("folder");
-    const folder = folderRaw === "collections" ? "collections" : "products";
+    const folder =
+      folderRaw === "collections"
+        ? "collections"
+        : folderRaw === "library"
+          ? "library"
+          : "products";
 
-    const bytes = new Uint8Array(await fileEntry.arrayBuffer());
     const storage = await createServerMediaStorage();
     const db = await getDb();
 
     const mediaAsset = await uploadProductMediaAsset(db, storage, {
-      bytes,
+      file: fileEntry,
       fileName: fileEntry.name || "product-image",
       mimeType: fileEntry.type || "",
       altEn: typeof altEnRaw === "string" ? altEnRaw : null,

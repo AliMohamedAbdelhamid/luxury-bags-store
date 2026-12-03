@@ -292,7 +292,7 @@ export async function queryAdminProductsList(
     const rowVariants = variantsByProduct.get(row.id) ?? [];
     const activeVariants = rowVariants.filter((variant) => variant.isActive);
     const inventoryMode: InventoryMode =
-      rowVariants.length > 0 ? "variants" : "product";
+      activeVariants.length > 0 ? "variants" : "product";
     const effectiveStock =
       inventoryMode === "variants"
         ? activeVariants.reduce((sum, variant) => sum + variant.stockQuantity, 0)

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductImageLightbox } from "@/components/storefront/ProductImageLightbox";
 import { formatPrice } from "@/lib/storefront/format";
 import {
   localizePath,
@@ -10,6 +11,7 @@ import {
   type Locale,
   type StorefrontDictionary,
 } from "@/lib/storefront/i18n";
+import { buildStorefrontGalleryImageUrl } from "@/lib/storefront/media-url";
 import type { StorefrontProductDetail } from "@/lib/storefront/queries";
 import { buildWhatsAppInquiry } from "@/lib/storefront/whatsapp";
 
@@ -48,6 +50,7 @@ export function ProductDetailClient({
   const gallery = product.images.length > 0 ? product.images : [fallbackImage];
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     product.variants[0]?.id ?? null,
   );
@@ -116,65 +119,97 @@ export function ProductDetailClient({
     productName;
 
   return (
-    <div className="pdp-grid">
-      <div className="pdp-gallery">
-        <div className="pdp-main-frame">
-          <Image
-            src={activeImage.media.url}
-            alt={activeAlt}
-            width={activeImage.media.width ?? 900}
-            height={activeImage.media.height ?? 1125}
-            priority
-          />
+    <>
+      <div className="pdp-grid">
+        <div className="pdp-gallery">
+          <div className="pdp-main-frame">
+            <button
+              type="button"
+              className="pdp-main-trigger"
+              aria-label={`${dict.products.openZoom}: ${activeAlt}`}
+              onClick={() => setLightboxOpen(true)}
+            >
+              <Image
+                src={buildStorefrontGalleryImageUrl(activeImage.media, "main")}
+                alt={activeAlt}
+                width={activeImage.media.width ?? 900}
+                height={activeImage.media.height ?? 1125}
+                priority
+              />
+              <span className="pdp-zoom-badge" aria-hidden="true">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M21 21l-4.35-4.35" />
+                  <path d="M11 8v6M8 11h6" />
+                </svg>
+                <span>{dict.products.zoomHint}</span>
+              </span>
+            </button>
+            {gallery.length > 1 ? (
+              <div className="pdp-gallery-nav">
+                <button
+                  type="button"
+                  className="pdp-nav-btn"
+                  aria-label={dict.products.previousImage}
+                  onClick={handlePrevImage}
+                >
+                  {locale === "ar" ? "›" : "‹"}
+                </button>
+                <button
+                  type="button"
+                  className="pdp-nav-btn"
+                  aria-label={dict.products.nextImage}
+                  onClick={handleNextImage}
+                >
+                  {locale === "ar" ? "‹" : "›"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           {gallery.length > 1 ? (
-            <div className="pdp-gallery-nav">
-              <button
-                type="button"
-                className="pdp-nav-btn"
-                aria-label={dict.products.previousImage}
-                onClick={handlePrevImage}
-              >
-                {locale === "ar" ? "›" : "‹"}
-              </button>
-              <button
-                type="button"
-                className="pdp-nav-btn"
-                aria-label={dict.products.nextImage}
-                onClick={handleNextImage}
-              >
-                {locale === "ar" ? "‹" : "›"}
-              </button>
+            <div className="pdp-thumbs">
+              {gallery.map((item, idx) => {
+                const thumbAlt =
+                  pickLocalized(locale, item.media.altEn, item.media.altAr) ||
+                  `${dict.products.imagePreviewPrefix} ${idx + 1}`;
+                const isActive = idx === selectedImageIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="pdp-thumb-btn"
+                    data-active={isActive}
+                    aria-label={`${dict.products.imagePreviewPrefix} ${idx + 1}`}
+                    onClick={() => {
+                      if (isActive) {
+                        setLightboxOpen(true);
+                      } else {
+                        setSelectedImageIndex(idx);
+                      }
+                    }}
+                  >
+                    <Image
+                      src={buildStorefrontGalleryImageUrl(item.media, "thumb")}
+                      alt={thumbAlt}
+                      width={item.media.width ?? 240}
+                      height={item.media.height ?? 240}
+                    />
+                  </button>
+                );
+              })}
             </div>
           ) : null}
         </div>
-
-        {gallery.length > 1 ? (
-          <div className="pdp-thumbs">
-            {gallery.map((item, idx) => {
-              const thumbAlt =
-                pickLocalized(locale, item.media.altEn, item.media.altAr) ||
-                `${dict.products.imagePreviewPrefix} ${idx + 1}`;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="pdp-thumb-btn"
-                  data-active={idx === selectedImageIndex}
-                  aria-label={`${dict.products.imagePreviewPrefix} ${idx + 1}`}
-                  onClick={() => setSelectedImageIndex(idx)}
-                >
-                  <Image
-                    src={item.media.url}
-                    alt={thumbAlt}
-                    width={item.media.width ?? 240}
-                    height={item.media.height ?? 240}
-                  />
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
 
       <div className="pdp-summary">
         <div>
@@ -305,5 +340,18 @@ export function ProductDetailClient({
         </dl>
       </div>
     </div>
+
+      {lightboxOpen ? (
+        <ProductImageLightbox
+          gallery={gallery}
+          activeIndex={selectedImageIndex}
+          productName={productName}
+          locale={locale}
+          dict={dict}
+          onChangeIndex={setSelectedImageIndex}
+          onClose={() => setLightboxOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

@@ -13,8 +13,11 @@ import type {
   AdminCollectionMediaSummary,
   AdminCollectionProductOption,
 } from "@/lib/admin/collections";
+import {
+  ADMIN_MAX_UPLOAD_BYTES,
+  ADMIN_MAX_UPLOAD_MB,
+} from "@/lib/media/storage";
 
-const CLIENT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -149,10 +152,10 @@ export function AdminCollectionForm({
       });
       return;
     }
-    if (file.size > CLIENT_MAX_UPLOAD_BYTES) {
+    if (file.size > ADMIN_MAX_UPLOAD_BYTES) {
       setFormBanner({
         tone: "error",
-        message: `"${file.name}": exceeds the 10 MB maximum upload limit.`,
+        message: `"${file.name}": exceeds the ${ADMIN_MAX_UPLOAD_MB} MB maximum upload limit.`,
       });
       return;
     }
@@ -620,7 +623,7 @@ export function AdminCollectionForm({
         <div>
           <h2 className="admin-panel-title">Cover &amp; Banner Images (ImageKit)</h2>
           <p className="admin-panel-note">
-            Optional collection card cover and detail hero banner (JPEG, PNG, WebP, or AVIF up to 10 MB).
+            Optional collection card cover and detail hero banner (JPEG, PNG, WebP, or AVIF up to {ADMIN_MAX_UPLOAD_MB} MB).
           </p>
         </div>
 

@@ -10,6 +10,10 @@ export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
 /** ImageKit Forever Free maximum single-image upload allowance (25 MB). */
 export const MAX_IMAGE_SIZE_BYTES = 25 * 1024 * 1024;
 
+/** Application-level maximum single-image upload size (20 MB, within ImageKit Free 25 MB & Cloudflare 100 MB request limits). */
+export const ADMIN_MAX_UPLOAD_MB = 20;
+export const ADMIN_MAX_UPLOAD_BYTES = ADMIN_MAX_UPLOAD_MB * 1024 * 1024;
+
 export interface UploadImageInput {
   file: Blob | Uint8Array;
   fileName: string;

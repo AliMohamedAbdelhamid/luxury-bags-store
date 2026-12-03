@@ -48,6 +48,10 @@ describe("M4.2 admin products management D1 integration", () => {
           return new Response(null, { status: 204 });
         }
         uploadSeq += 1;
+        const uploadedEntry =
+          init?.body instanceof FormData ? init.body.get("file") : null;
+        const uploadedSize =
+          uploadedEntry instanceof Blob ? uploadedEntry.size : PNG_BYTES.byteLength;
         const fileId = `ik_test_${uploadSeq}_${randomUUID().slice(0, 6)}`;
         return new Response(
           JSON.stringify({
@@ -55,7 +59,7 @@ describe("M4.2 admin products management D1 integration", () => {
             name: `bag-${uploadSeq}.png`,
             url: `https://ik.imagekit.io/demo-store/products/bag-${uploadSeq}.png`,
             filePath: `/products/bag-${uploadSeq}.png`,
-            size: PNG_BYTES.byteLength,
+            size: uploadedSize,
             width: 800,
             height: 1000,
           }),
@@ -220,11 +224,11 @@ describe("M4.2 admin products management D1 integration", () => {
     expect(swapped.variants.map((v) => v.sku)).toEqual(["SOL-NUD", "SOL-ESP"]);
   });
 
-  it("uploads images (enforcing 10 MB max), selects cover, reorders, links variants, and cleans removed assets", async () => {
+  it("uploads images (enforcing 20 MB max), selects cover, reorders, links variants, and cleans removed assets", async () => {
     const db = createDb(proxy.env.DB);
     const storage = createMockImageKitAdapter();
 
-    // Enforce 10 MB limit strictly
+    // Enforce 20 MB limit strictly
     const oversizedBytes = new Uint8Array(ADMIN_PRODUCT_MAX_UPLOAD_BYTES + 1);
     await expect(
       uploadProductMediaAsset(db, storage, {
@@ -233,6 +237,20 @@ describe("M4.2 admin products management D1 integration", () => {
         mimeType: "image/png",
       }),
     ).rejects.toBeInstanceOf(MediaStorageError);
+
+    // Verify files between 10 MB and 20 MB (e.g. 12 MB Blob) pass cleanly without full-buffer copy
+    const midLargeBlob = new Blob(
+      [PNG_BYTES, new Uint8Array(12 * 1024 * 1024)],
+      { type: "image/png" },
+    );
+    const midLargeImg = await uploadProductMediaAsset(db, storage, {
+      file: midLargeBlob,
+      fileName: "highres-detail.png",
+      mimeType: "image/png",
+      altEn: "12MB high-res bag",
+      altAr: "صورة عالية الدقة",
+    });
+    expect(midLargeImg.sizeBytes).toBe(midLargeBlob.size);
 
     const img1 = await uploadProductMediaAsset(db, storage, {
       bytes: PNG_BYTES,

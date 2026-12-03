@@ -36,6 +36,12 @@ export function AdminOverviewContent({ data }: { data: AdminOverviewData }) {
           </p>
         </div>
         <div className="admin-header-actions">
+          <Link href="/admin/inventory" className="button button-outline">
+            Inventory
+          </Link>
+          <Link href="/admin/media" className="button button-outline">
+            Media Library
+          </Link>
           <Link href="/admin/collections" className="button button-outline">
             Manage Collections
           </Link>

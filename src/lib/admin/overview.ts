@@ -93,7 +93,7 @@ export async function queryAdminOverviewData(
   const standaloneLowStockWhere = and(
     ne(products.status, "archived"),
     ne(products.availability, "made_to_order"),
-    sql`NOT EXISTS (SELECT 1 FROM ${productVariants} pv WHERE pv.product_id = ${products.id})`,
+    sql`NOT EXISTS (SELECT 1 FROM ${productVariants} pv WHERE pv.product_id = ${products.id} AND pv.is_active = 1)`,
     or(
       lte(products.stockQuantity, products.lowStockThreshold),
       eq(products.availability, "low_stock"),

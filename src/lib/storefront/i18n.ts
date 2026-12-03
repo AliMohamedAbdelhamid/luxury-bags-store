@@ -134,6 +134,16 @@ export interface StorefrontDictionary {
     imagePreviewPrefix: string;
     previousImage: string;
     nextImage: string;
+    openZoom: string;
+    zoomHint: string;
+    lightboxLabel: string;
+    closeLightbox: string;
+    zoomIn: string;
+    zoomOut: string;
+    resetZoom: string;
+    zoomLoading: string;
+    zoomError: string;
+    retryZoom: string;
     availability: {
       in_stock: string;
       low_stock: string;
@@ -248,6 +258,16 @@ const EN_DICTIONARY: StorefrontDictionary = {
     imagePreviewPrefix: "View image",
     previousImage: "Previous image",
     nextImage: "Next image",
+    openZoom: "Open full-resolution zoom view",
+    zoomHint: "Zoom",
+    lightboxLabel: "High-resolution product image viewer",
+    closeLightbox: "Close viewer",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    resetZoom: "Reset zoom",
+    zoomLoading: "Loading high-resolution detail...",
+    zoomError: "Unable to load high-resolution image.",
+    retryZoom: "Retry",
     availability: {
       in_stock: "Available",
       low_stock: "Limited Availability",
@@ -362,6 +382,16 @@ const AR_DICTIONARY: StorefrontDictionary = {
     imagePreviewPrefix: "عرض الصورة",
     previousImage: "الصورة السابقة",
     nextImage: "الصورة التالية",
+    openZoom: "فتح الصورة بدقة عالية للتكبير",
+    zoomHint: "تكبير",
+    lightboxLabel: "عارض صور المنتج عالي الدقة",
+    closeLightbox: "إغلاق العارض",
+    zoomIn: "تكبير",
+    zoomOut: "تصغير",
+    resetZoom: "إعادة الضبط",
+    zoomLoading: "جارٍ تحميل التفاصيل عالية الدقة...",
+    zoomError: "تعذر تحميل الصورة عالية الدقة.",
+    retryZoom: "إعادة المحاولة",
     availability: {
       in_stock: "متوفر",
       low_stock: "كمية محدودة",

@@ -5,6 +5,7 @@ import { AuthConfigurationError } from "@/lib/auth/config";
 import { AdminAuthError, requireAdmin } from "@/lib/auth/session";
 import { MediaStorageError } from "@/lib/media/storage";
 import { AdminCollectionServiceError } from "./collections";
+import { AdminInventoryServiceError } from "./inventory";
 import { AdminProductServiceError } from "./products";
 
 export function adminJson(data: unknown, status = 200): NextResponse {
@@ -40,6 +41,16 @@ export function handleAdminApiError(error: unknown): NextResponse {
     );
   }
   if (error instanceof AdminCollectionServiceError) {
+    return adminJson(
+      {
+        error: error.message,
+        code: error.code,
+        fieldErrors: error.fieldErrors,
+      },
+      error.statusCode,
+    );
+  }
+  if (error instanceof AdminInventoryServiceError) {
     return adminJson(
       {
         error: error.message,

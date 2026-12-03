@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
+import { mediaAssets } from "@/db/schema";
 import {
   adminJson,
   handleAdminApiError,
@@ -6,7 +8,8 @@ import {
 } from "@/lib/admin/api-response";
 import {
   createServerMediaStorage,
-  deleteMediaAssetIfUnreferenced,
+  deleteMediaAssetStrict,
+  inspectMediaAssetReferences,
 } from "@/lib/admin/media";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +23,38 @@ export async function DELETE(
     const { id } = await context.params;
     const db = await getDb();
 
-    let storage = null;
-    try {
-      storage = await createServerMediaStorage();
-    } catch {
-      storage = null;
+    const existing = await db
+      .select({ id: mediaAssets.id, provider: mediaAssets.provider })
+      .from(mediaAssets)
+      .where(eq(mediaAssets.id, id))
+      .get();
+
+    if (!existing) {
+      return adminJson(
+        { error: "Media asset not found.", code: "NOT_FOUND" },
+        404,
+      );
     }
 
-    const result = await deleteMediaAssetIfUnreferenced(db, id, storage);
+    const references = await inspectMediaAssetReferences(db, id);
+    if (references && references.totalCount > 0) {
+      return adminJson(
+        {
+          error:
+            "Cannot delete media asset while it is still referenced on the storefront or catalog.",
+          code: "MEDIA_IN_USE",
+          references,
+        },
+        409,
+      );
+    }
+
+    const storage =
+      existing.provider === "imagekit"
+        ? await createServerMediaStorage()
+        : null;
+
+    const result = await deleteMediaAssetStrict(db, id, storage);
     if (!result.deleted) {
       if (result.reason === "not_found") {
         return adminJson(
@@ -37,8 +64,10 @@ export async function DELETE(
       }
       return adminJson(
         {
-          error: "Media asset is still referenced by catalog or site records.",
-          code: "CONFLICT",
+          error:
+            "Cannot delete media asset while it is still referenced on the storefront or catalog.",
+          code: "MEDIA_IN_USE",
+          references: result.references,
         },
         409,
       );

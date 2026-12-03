@@ -808,6 +808,107 @@
   background-color: var(--ivory-card);
 }
 
+/* M4.4 Inventory & Media Library */
+.admin-inventory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-inventory-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.1rem;
+  background-color: var(--ivory);
+  border: 1px solid var(--hairline-strong);
+}
+
+.admin-inventory-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-inventory-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.admin-source-badge {
+  display: inline-block;
+  padding: 0.16rem 0.5rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background-color: var(--ivory-soft);
+  color: var(--espresso-soft);
+}
+
+.admin-source-badge[data-source="variants"] {
+  border-color: var(--gold);
+  color: var(--espresso);
+}
+
+.admin-inventory-controls-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-stepper-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.admin-qty-input {
+  width: 5.25rem;
+  text-align: center;
+}
+
+.admin-media-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.76rem;
+  color: var(--espresso-soft);
+}
+
+.admin-media-meta-tags span {
+  padding: 0.1rem 0.42rem;
+  background-color: var(--ivory-soft);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.admin-reference-box {
+  padding: 0.65rem 0.75rem;
+  background-color: var(--ivory-soft);
+  border: 1px solid var(--hairline);
+  font-size: 0.8rem;
+}
+
+.admin-reference-list {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.admin-blocked-note {
+  font-size: 0.78rem;
+  color: var(--burgundy-dark);
+}
+
 @media (max-width: 960px) {
   .admin-layout {
     grid-template-columns: 1fr;

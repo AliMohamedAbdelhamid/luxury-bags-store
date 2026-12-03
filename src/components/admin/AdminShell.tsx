@@ -31,15 +31,13 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     id: "inventory",
     label: "Inventory",
     href: "/admin/inventory",
-    enabled: false,
-    plannedPhase: "M4.3",
+    enabled: true,
   },
   {
     id: "media",
     label: "Media",
     href: "/admin/media",
-    enabled: false,
-    plannedPhase: "M4.2",
+    enabled: true,
   },
   {
     id: "settings",

@@ -14,8 +14,11 @@ import type {
   AdminProductCollectionOption,
   AdminProductDetail,
 } from "@/lib/admin/products";
+import {
+  ADMIN_MAX_UPLOAD_BYTES,
+  ADMIN_MAX_UPLOAD_MB,
+} from "@/lib/media/storage";
 
-const CLIENT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -300,8 +303,8 @@ export function AdminProductForm({
         );
         continue;
       }
-      if (file.size > CLIENT_MAX_UPLOAD_BYTES) {
-        errors.push(`"${file.name}": exceeds the 10 MB maximum upload limit.`);
+      if (file.size > ADMIN_MAX_UPLOAD_BYTES) {
+        errors.push(`"${file.name}": exceeds the ${ADMIN_MAX_UPLOAD_MB} MB maximum upload limit.`);
         continue;
       }
 
@@ -1365,7 +1368,7 @@ export function AdminProductForm({
           <div>
             <h2 className="admin-panel-title">Product Images (ImageKit)</h2>
             <p className="admin-panel-note">
-              Upload JPEG, PNG, WebP, or AVIF files up to 10 MB each. Choose a cover image, reorder gallery display, and optionally link images to color variants.
+              Upload JPEG, PNG, WebP, or AVIF files up to {ADMIN_MAX_UPLOAD_MB} MB each. Choose a cover image, reorder gallery display, and optionally link images to color variants.
             </p>
           </div>
           <label className="admin-btn-secondary" style={{ cursor: uploadingImages ? "wait" : "pointer" }}>
@@ -1498,7 +1501,7 @@ export function AdminProductForm({
           </div>
         ) : (
           <div className="admin-empty-box">
-            No product images attached yet. Upload images up to 10 MB each (storefront renders a placeholder until images are uploaded).
+            No product images attached yet. Upload images up to {ADMIN_MAX_UPLOAD_MB} MB each (storefront renders a placeholder until images are uploaded).
           </div>
         )}
       </section>

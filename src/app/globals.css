@@ -1049,3 +1049,298 @@ h3 {
   padding: 0.45rem 1rem;
   text-align: center;
 }
+
+/* PDP Zoom Trigger & High-Resolution Lightbox */
+.pdp-main-trigger {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  position: relative;
+}
+
+.pdp-main-trigger img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pdp-zoom-badge {
+  position: absolute;
+  inset-block-end: 0.85rem;
+  inset-inline-end: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background-color: rgba(245, 240, 232, 0.92);
+  color: var(--espresso);
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(32, 24, 20, 0.08);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+:is(html[dir="rtl"], .storefront-root[dir="rtl"]) .pdp-zoom-badge {
+  letter-spacing: 0;
+  font-size: 0.82rem;
+}
+
+.pdp-main-trigger:hover .pdp-zoom-badge,
+.pdp-main-trigger:focus-visible .pdp-zoom-badge {
+  background-color: var(--ivory);
+  transform: translateY(-1px);
+}
+
+.pdp-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background-color: rgba(20, 16, 14, 0.94);
+  color: var(--ivory);
+  backdrop-filter: blur(6px);
+}
+
+.pdp-lightbox-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-block-end: 1px solid rgba(245, 240, 232, 0.14);
+  background-color: rgba(20, 16, 14, 0.7);
+  flex-shrink: 0;
+}
+
+.pdp-lightbox-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pdp-lightbox-counter {
+  font-size: 0.82rem;
+  color: var(--nude);
+  white-space: nowrap;
+}
+
+.pdp-lightbox-title {
+  font-size: 0.92rem;
+  color: var(--ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pdp-lightbox-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.pdp-lightbox-ctrl-btn {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding-inline: 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 240, 232, 0.28);
+  background-color: rgba(34, 27, 23, 0.85);
+  color: var(--ivory);
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.pdp-lightbox-ctrl-btn:hover:not(:disabled) {
+  background-color: rgba(245, 240, 232, 0.16);
+  border-color: var(--gold);
+}
+
+.pdp-lightbox-ctrl-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.pdp-lightbox-reset-btn {
+  min-width: 3.75rem;
+  font-size: 0.82rem;
+}
+
+.pdp-lightbox-close-btn {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.pdp-lightbox-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: zoom-in;
+}
+
+.pdp-lightbox-stage[data-zoomed="true"] {
+  cursor: grab;
+}
+
+.pdp-lightbox-stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.pdp-lightbox-img {
+  max-width: min(92vw, 1280px);
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: transform 80ms ease-out, opacity 180ms ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pdp-lightbox-img[data-loaded="true"] {
+  opacity: 1;
+}
+
+.pdp-lightbox-stage[data-dragging="true"] .pdp-lightbox-img {
+  transition: opacity 180ms ease;
+}
+
+.pdp-lightbox-status {
+  position: absolute;
+  inset-inline: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+  color: var(--ivory);
+  z-index: 2;
+}
+
+.pdp-lightbox-spinner {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 2px solid rgba(245, 240, 232, 0.25);
+  border-top-color: var(--gold);
+  animation: pdpLightboxSpin 0.8s linear infinite;
+}
+
+@keyframes pdpLightboxSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pdp-lightbox-retry-btn {
+  color: var(--ivory);
+  border-color: rgba(245, 240, 232, 0.45);
+}
+
+.pdp-lightbox-arrow {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 240, 232, 0.35);
+  background-color: rgba(20, 16, 14, 0.75);
+  color: var(--ivory);
+  font-size: 1.5rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.pdp-lightbox-arrow:hover {
+  border-color: var(--gold);
+  background-color: rgba(34, 27, 23, 0.92);
+}
+
+.pdp-lightbox-arrow-prev {
+  inset-inline-start: 0.85rem;
+}
+
+.pdp-lightbox-arrow-next {
+  inset-inline-end: 0.85rem;
+}
+
+.pdp-lightbox-thumbs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.7rem 1rem;
+  overflow-x: auto;
+  border-block-start: 1px solid rgba(245, 240, 232, 0.14);
+  background-color: rgba(20, 16, 14, 0.7);
+  flex-shrink: 0;
+}
+
+.pdp-lightbox-thumb-btn {
+  padding: 0;
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: 0 0 auto;
+  border: 1px solid rgba(245, 240, 232, 0.25);
+  background-color: rgba(255, 255, 255, 0.05);
+  opacity: 0.65;
+  cursor: pointer;
+  overflow: hidden;
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+
+.pdp-lightbox-thumb-btn[data-active="true"] {
+  opacity: 1;
+  border-color: var(--gold);
+}
+
+.pdp-lightbox-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .pdp-lightbox-toolbar {
+    padding: 0.65rem 0.8rem;
+    gap: 0.5rem;
+  }
+
+  .pdp-lightbox-title {
+    display: none;
+  }
+
+  .pdp-lightbox-arrow {
+    width: 2.45rem;
+    height: 2.45rem;
+  }
+}
