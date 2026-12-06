@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CollectionCard } from "@/components/storefront/CollectionCard";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import {
   getDictionary,
   localizePath,
@@ -9,6 +10,8 @@ import {
   getVisibleCollections,
   type StorefrontCollectionSummary,
 } from "@/lib/storefront/queries";
+import { resolveStorefrontOrigin } from "@/lib/storefront/seo";
+import { buildStaticPageBreadcrumbJsonLd } from "@/lib/storefront/structured-data";
 
 export function CollectionsViewContent({
   locale,
@@ -69,6 +72,20 @@ export function CollectionsViewContent({
 }
 
 export async function CollectionsView({ locale }: { locale: Locale }) {
-  const collections = await getVisibleCollections();
-  return <CollectionsViewContent locale={locale} collections={collections} />;
+  const [collections, origin] = await Promise.all([
+    getVisibleCollections(),
+    resolveStorefrontOrigin(),
+  ]);
+  const breadcrumbJsonLd = buildStaticPageBreadcrumbJsonLd({
+    locale,
+    origin,
+    page: "collections",
+  });
+
+  return (
+    <>
+      <JsonLdScript data={breadcrumbJsonLd} />
+      <CollectionsViewContent locale={locale} collections={collections} />
+    </>
+  );
 }

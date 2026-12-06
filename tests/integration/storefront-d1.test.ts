@@ -15,10 +15,12 @@ import {
   queryHasVisibleCollections,
   queryPublishedProductBySlug,
   queryPublishedProducts,
+  querySitemapEntries,
   querySiteContent,
   queryStoreSettings,
   queryVisibleCollections,
 } from "@/lib/storefront/queries";
+import { buildSitemapEntries } from "@/lib/storefront/seo-routes";
 import { seedStorefrontDemoData } from "@/lib/storefront/seed-demo";
 import { createIsolatedD1Proxy } from "./d1-isolated";
 
@@ -468,6 +470,138 @@ describe("local D1 storefront queries and seeded catalog visibility", () => {
         .run();
       await db.delete(collections).where(eq(collections.id, colId)).run();
       await db.delete(mediaAssets).where(inArray(mediaAssets.id, mediaIds)).run();
+    }
+  });
+
+  it("queries dynamic sitemap entries with only published products and visible non-archived collections", async () => {
+    const db = createDb(proxy.env.DB);
+    const suffix = randomUUID().slice(0, 8);
+    const now = new Date();
+
+    const pubProdId = `m54-pub-${suffix}`;
+    const draftProdId = `m54-draft-${suffix}`;
+    const archProdId = `m54-arch-${suffix}`;
+    const visColId = `m54-vis-${suffix}`;
+    const hidColId = `m54-hid-${suffix}`;
+    const archColId = `m54-archcol-${suffix}`;
+
+    await db
+      .insert(products)
+      .values([
+        {
+          id: pubProdId,
+          slug: `m54-pub-${suffix}`,
+          nameEn: "Published SEO Bag",
+          nameAr: "حقيبة منشورة",
+          descriptionEn: "Published.",
+          descriptionAr: "منشورة.",
+          priceAmount: 7500,
+          status: "published",
+          sortOrder: 95,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: draftProdId,
+          slug: `m54-draft-${suffix}`,
+          nameEn: "Draft SEO Bag",
+          nameAr: "مسودة",
+          descriptionEn: "Draft.",
+          descriptionAr: "مسودة.",
+          priceAmount: 7500,
+          status: "draft",
+          sortOrder: 96,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: archProdId,
+          slug: `m54-arch-${suffix}`,
+          nameEn: "Archived SEO Bag",
+          nameAr: "مؤرشفة",
+          descriptionEn: "Archived.",
+          descriptionAr: "مؤرشفة.",
+          priceAmount: 7500,
+          status: "archived",
+          sortOrder: 97,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .run();
+
+    await db
+      .insert(collections)
+      .values([
+        {
+          id: visColId,
+          slug: `m54-vis-${suffix}`,
+          nameEn: "Visible SEO Collection",
+          nameAr: "مجموعة ظاهرة",
+          isVisible: true,
+          sortOrder: 95,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: hidColId,
+          slug: `m54-hid-${suffix}`,
+          nameEn: "Hidden SEO Collection",
+          nameAr: "مجموعة مخفية",
+          isVisible: false,
+          sortOrder: 96,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: archColId,
+          slug: `m54-archcol-${suffix}`,
+          nameEn: "Archived SEO Collection",
+          nameAr: "مجموعة مؤرشفة",
+          isVisible: true,
+          archivedAt: now,
+          sortOrder: 97,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .run();
+
+    try {
+      const sitemapData = await querySitemapEntries(db);
+      const prodSlugs = sitemapData.products.map((p) => p.slug);
+      const colSlugs = sitemapData.collections.map((c) => c.slug);
+
+      expect(prodSlugs).toContain(`m54-pub-${suffix}`);
+      expect(prodSlugs).not.toContain(`m54-draft-${suffix}`);
+      expect(prodSlugs).not.toContain(`m54-arch-${suffix}`);
+
+      expect(colSlugs).toContain(`m54-vis-${suffix}`);
+      expect(colSlugs).not.toContain(`m54-hid-${suffix}`);
+      expect(colSlugs).not.toContain(`m54-archcol-${suffix}`);
+
+      const built = buildSitemapEntries({
+        origin: "https://shop.example.com",
+        defaultLanguage: sitemapData.defaultLanguage,
+        products: sitemapData.products,
+        collections: sitemapData.collections,
+      });
+      const builtUrls = built.map((item) => item.url);
+      expect(builtUrls).toContain(`https://shop.example.com/products/m54-pub-${suffix}`);
+      expect(builtUrls).toContain(`https://shop.example.com/ar/products/m54-pub-${suffix}`);
+      expect(builtUrls).toContain(`https://shop.example.com/collections/m54-vis-${suffix}`);
+      expect(builtUrls).toContain(`https://shop.example.com/ar/collections/m54-vis-${suffix}`);
+      expect(builtUrls).not.toContain(`https://shop.example.com/products/m54-draft-${suffix}`);
+      expect(builtUrls).not.toContain(`https://shop.example.com/collections/m54-hid-${suffix}`);
+    } finally {
+      await db
+        .delete(products)
+        .where(inArray(products.id, [pubProdId, draftProdId, archProdId]))
+        .run();
+      await db
+        .delete(collections)
+        .where(inArray(collections.id, [visColId, hidColId, archColId]))
+        .run();
     }
   });
 });

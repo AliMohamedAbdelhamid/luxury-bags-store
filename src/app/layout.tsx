@@ -43,6 +43,13 @@ export const metadata: Metadata = {
   title: "Luxury Handbags Catalog",
   description:
     "Quiet luxury handbags and structured leather silhouettes crafted for timeless daily carry.",
+  robots: {
+    index: true,
+    follow: true,
+  },
+  twitter: {
+    card: "summary",
+  },
 };
 
 export default async function RootLayout({

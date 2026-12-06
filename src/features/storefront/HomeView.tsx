@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CollectionCard } from "@/components/storefront/CollectionCard";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { formatCategoryLabel } from "@/lib/storefront/format";
 import {
@@ -17,7 +18,11 @@ import {
   type StorefrontSettingsData,
   type StorefrontSiteContentData,
 } from "@/lib/storefront/queries";
-import { generateStaticPageMetadata } from "@/lib/storefront/seo";
+import {
+  generateStaticPageMetadata,
+  resolveStorefrontOrigin,
+} from "@/lib/storefront/seo";
+import { buildHomeStructuredData } from "@/lib/storefront/structured-data";
 import {
   resolveHeroCtaTarget,
   sanitizeExternalHttpUrl,
@@ -387,15 +392,25 @@ export function HomeViewContent({
 }
 
 export async function HomeView({ locale }: { locale: Locale }) {
-  const { settings, site, collections, products } = await getHomePageData();
+  const [{ settings, site, collections, products }, origin] = await Promise.all([
+    getHomePageData(),
+    resolveStorefrontOrigin(),
+  ]);
+  const structuredData = buildHomeStructuredData({ locale, settings, origin });
+
   return (
-    <HomeViewContent
-      locale={locale}
-      settings={settings}
-      site={site}
-      collections={collections}
-      products={products}
-    />
+    <>
+      {structuredData.map((schema, index) => (
+        <JsonLdScript key={`home-ld-${index}`} data={schema} />
+      ))}
+      <HomeViewContent
+        locale={locale}
+        settings={settings}
+        site={site}
+        collections={collections}
+        products={products}
+      />
+    </>
   );
 }
 

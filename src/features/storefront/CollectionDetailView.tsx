@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductSortSelect } from "@/components/storefront/ProductSortSelect";
 import { parseProductSortKey, sortProducts } from "@/lib/storefront/format";
@@ -15,7 +16,14 @@ import {
   getCollectionDetailBySlugCached,
   getStorefrontSettings,
 } from "@/lib/storefront/queries";
-import { generateCollectionSeoMetadata } from "@/lib/storefront/seo";
+import {
+  generateCollectionSeoMetadata,
+  resolveStorefrontOrigin,
+} from "@/lib/storefront/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+} from "@/lib/storefront/structured-data";
 
 export async function generateCollectionDetailMetadata(
   locale: Locale,
@@ -34,9 +42,10 @@ export async function CollectionDetailView({
   sortParam?: string;
 }) {
   const dict = getDictionary(locale);
-  const [settings, detail] = await Promise.all([
+  const [settings, detail, origin] = await Promise.all([
     getStorefrontSettings(),
     getCollectionDetailBySlugCached(slug),
+    resolveStorefrontOrigin(),
   ]);
 
   if (!detail) {
@@ -62,8 +71,26 @@ export async function CollectionDetailView({
       ? `${sortedProducts.length} ${dict.collections.pieceSingular}`
       : `${sortedProducts.length} ${dict.collections.piecePlural}`;
 
+  const collectionJsonLd = buildCollectionPageJsonLd({
+    locale,
+    collection: detail.collection,
+    products: sortedProducts,
+    origin,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    origin,
+    items: [
+      { name: dict.nav.home, path: "/" },
+      { name: dict.nav.collections, path: "/collections" },
+      { name: title, path: `/collections/${detail.collection.slug}` },
+    ],
+  });
+
   return (
     <>
+      <JsonLdScript data={collectionJsonLd} />
+      <JsonLdScript data={breadcrumbJsonLd} />
       <section className="page-header">
         <div className="container">
           <p className="eyebrow">

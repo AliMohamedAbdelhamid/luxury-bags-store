@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import {
@@ -6,6 +7,14 @@ import {
   localizePath,
   type Locale,
 } from "@/lib/storefront/i18n";
+
+export const metadata: Metadata = {
+  title: "Page Not Found",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function NotFound() {
   const headerStore = await headers();

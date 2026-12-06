@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
 import {
@@ -15,6 +16,11 @@ import {
   generateProductSeoMetadata,
   resolveStorefrontOrigin,
 } from "@/lib/storefront/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+} from "@/lib/storefront/structured-data";
+import { pickLocalized } from "@/lib/storefront/i18n";
 
 export async function generateProductDetailMetadata(
   locale: Locale,
@@ -46,8 +52,31 @@ export async function ProductDetailView({
     ? `${trustedOrigin}${relativePath}`
     : relativePath;
 
+  const productName = pickLocalized(
+    locale,
+    detail.product.nameEn,
+    detail.product.nameAr,
+  );
+  const productJsonLd = buildProductJsonLd({
+    locale,
+    product: detail.product,
+    settings,
+    origin: trustedOrigin,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd({
+    locale,
+    origin: trustedOrigin,
+    items: [
+      { name: dict.nav.home, path: "/" },
+      { name: dict.nav.products, path: "/products" },
+      { name: productName, path: `/products/${detail.product.slug}` },
+    ],
+  });
+
   return (
     <>
+      <JsonLdScript data={productJsonLd} />
+      <JsonLdScript data={breadcrumbJsonLd} />
       <section className="section-tight">
         <div className="container">
           <p className="eyebrow" style={{ marginBottom: "1.5rem" }}>

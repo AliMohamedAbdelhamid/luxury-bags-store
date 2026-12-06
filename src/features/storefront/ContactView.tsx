@@ -1,15 +1,21 @@
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import {
   getDictionary,
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
 import { getStorefrontSettings } from "@/lib/storefront/queries";
+import { resolveStorefrontOrigin } from "@/lib/storefront/seo";
+import { buildStaticPageBreadcrumbJsonLd } from "@/lib/storefront/structured-data";
 import { sanitizeExternalHttpUrl } from "@/lib/storefront/url";
 import { normalizeWhatsAppDigits } from "@/lib/storefront/whatsapp";
 
 export async function ContactView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const settings = await getStorefrontSettings();
+  const [settings, origin] = await Promise.all([
+    getStorefrontSettings(),
+    resolveStorefrontOrigin(),
+  ]);
 
   const whatsappDigits = normalizeWhatsAppDigits(settings.whatsappNumber);
   const instagramUrl = sanitizeExternalHttpUrl(settings.instagramUrl);
@@ -22,8 +28,15 @@ export async function ContactView({ locale }: { locale: Locale }) {
     settings.contactLocationAr,
   );
 
+  const breadcrumbJsonLd = buildStaticPageBreadcrumbJsonLd({
+    locale,
+    origin,
+    page: "contact",
+  });
+
   return (
     <>
+      <JsonLdScript data={breadcrumbJsonLd} />
       <section className="page-header">
         <div className="container">
           <p className="eyebrow">{dict.contact.eyebrow}</p>

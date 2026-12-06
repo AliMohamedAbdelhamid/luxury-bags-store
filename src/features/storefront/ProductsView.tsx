@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductSortSelect } from "@/components/storefront/ProductSortSelect";
 import {
@@ -15,6 +16,8 @@ import {
   getPublishedProducts,
   getStorefrontSettings,
 } from "@/lib/storefront/queries";
+import { resolveStorefrontOrigin } from "@/lib/storefront/seo";
+import { buildStaticPageBreadcrumbJsonLd } from "@/lib/storefront/structured-data";
 
 export async function ProductsView({
   locale,
@@ -26,9 +29,10 @@ export async function ProductsView({
   categoryParam?: string;
 }) {
   const dict = getDictionary(locale);
-  const [settings, allProducts] = await Promise.all([
+  const [settings, allProducts, origin] = await Promise.all([
     getStorefrontSettings(),
     getPublishedProducts(),
+    resolveStorefrontOrigin(),
   ]);
 
   const activeCategory = categoryParam?.trim().toLowerCase() || null;
@@ -46,8 +50,15 @@ export async function ProductsView({
       ? `${sortedProducts.length} ${dict.collections.pieceSingular}`
       : `${sortedProducts.length} ${dict.collections.piecePlural}`;
 
+  const breadcrumbJsonLd = buildStaticPageBreadcrumbJsonLd({
+    locale,
+    origin,
+    page: "products",
+  });
+
   return (
     <>
+      <JsonLdScript data={breadcrumbJsonLd} />
       <section className="page-header">
         <div className="container">
           <p className="eyebrow">{dict.home.heroEyebrow}</p>

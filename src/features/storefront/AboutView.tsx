@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JsonLdScript } from "@/components/storefront/JsonLdScript";
 import {
   getDictionary,
   localizePath,
@@ -6,10 +7,15 @@ import {
   type Locale,
 } from "@/lib/storefront/i18n";
 import { getStorefrontChromeData } from "@/lib/storefront/queries";
+import { resolveStorefrontOrigin } from "@/lib/storefront/seo";
+import { buildStaticPageBreadcrumbJsonLd } from "@/lib/storefront/structured-data";
 
 export async function AboutView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const { settings, site, hasCollections } = await getStorefrontChromeData();
+  const [{ settings, site, hasCollections }, origin] = await Promise.all([
+    getStorefrontChromeData(),
+    resolveStorefrontOrigin(),
+  ]);
 
   const title =
     pickLocalized(locale, site.aboutTitleEn, site.aboutTitleAr) ||
@@ -34,8 +40,16 @@ export async function AboutView({ locale }: { locale: Locale }) {
     pickLocalized(locale, site.craftsmanshipBodyEn, site.craftsmanshipBodyAr) ||
     dict.about.fallbackBody;
 
+  const breadcrumbJsonLd = buildStaticPageBreadcrumbJsonLd({
+    locale,
+    origin,
+    page: "about",
+    pageLabel: title,
+  });
+
   return (
     <>
+      <JsonLdScript data={breadcrumbJsonLd} />
       <section className="page-header">
         <div className="container">
           <p className="eyebrow">{dict.about.eyebrow}</p>

@@ -3,11 +3,10 @@ import "server-only";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import {
-  resolveTrustedSiteOrigin,
-  type OriginEnvInput,
-} from "@/lib/security/origin";
+import { type OriginEnvInput } from "@/lib/security/origin";
+import { resolveSeoOrigin } from "./seo-origin";
 import { getDictionary, localizePath, pickLocalized, type Locale } from "./i18n";
+import { buildStorefrontImageUrl } from "./media-url";
 import {
   getCollectionDetailBySlugCached,
   getPublishedProductBySlugCached,
@@ -53,10 +52,38 @@ export async function resolveStorefrontOrigin(): Promise<string | null> {
     // Outside Next.js request context (e.g. unit tests)
   }
 
-  return resolveTrustedSiteOrigin({
+  return resolveSeoOrigin({
     env: runtimeEnv,
     requestHeaders: headerStore,
   });
+}
+
+function resolveOgImageUrl(ogMedia: StorefrontMediaItem | null): string | null {
+  const sanitized = sanitizeStorefrontMediaSrc(ogMedia?.url);
+  if (!sanitized) {
+    return null;
+  }
+  const width = ogMedia?.width ?? null;
+  const height = ogMedia?.height ?? null;
+  if ((width && width > 1600) || (height && height > 1600)) {
+    return buildStorefrontImageUrl(
+      { url: sanitized, width, height },
+      "main",
+    );
+  }
+  return sanitized;
+}
+
+export function buildNotFoundMetadata(locale: Locale): Metadata {
+  const dict = getDictionary(locale);
+  return {
+    title: dict.errors.notFoundTitle,
+    description: dict.errors.notFoundBody,
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
 }
 
 function buildSharedMetadataEnvelope(input: {
@@ -80,7 +107,13 @@ function buildSharedMetadataEnvelope(input: {
   const defaultPath = localizePath(basePath, settings.defaultLanguage);
 
   const faviconUrl = sanitizeStorefrontMediaSrc(settings.favicon?.url);
-  const ogImageUrl = sanitizeStorefrontMediaSrc(ogMedia?.url);
+  const rawOgImageUrl = resolveOgImageUrl(ogMedia);
+  // Never emit relative OG/Twitter image paths when no trusted origin (`metadataBase`) is known;
+  // otherwise Next.js falls back to `http://localhost:3000/...`.
+  const ogImageUrl =
+    rawOgImageUrl && rawOgImageUrl.startsWith("/") && !origin
+      ? null
+      : rawOgImageUrl;
 
   const metadataBase = origin ? new URL(origin) : undefined;
 
@@ -126,6 +159,12 @@ function buildSharedMetadataEnvelope(input: {
             ],
           }
         : {}),
+    },
+    twitter: {
+      card: ogImageUrl ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
   };
 }
@@ -404,7 +443,7 @@ export async function generateProductSeoMetadata(
     resolveStorefrontOrigin(),
   ]);
   if (!detail) {
-    return {};
+    return buildNotFoundMetadata(locale);
   }
   return buildProductDetailMetadata({
     locale,
@@ -424,7 +463,7 @@ export async function generateCollectionSeoMetadata(
     resolveStorefrontOrigin(),
   ]);
   if (!detail) {
-    return {};
+    return buildNotFoundMetadata(locale);
   }
   return buildCollectionDetailMetadata({
     locale,

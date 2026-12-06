@@ -924,6 +924,61 @@ export const getHomePageData = cache(async () => {
   };
 });
 
+export interface StorefrontSitemapData {
+  defaultLanguage: SupportedLanguage;
+  products: Array<{ slug: string; lastModified: Date }>;
+  collections: Array<{ slug: string; lastModified: Date }>;
+}
+
+export async function querySitemapEntries(
+  db: AppDatabase,
+): Promise<StorefrontSitemapData> {
+  const [settingsRow, productRows, collectionRows] = await Promise.all([
+    db
+      .select({ defaultLanguage: storeSettings.defaultLanguage })
+      .from(storeSettings)
+      .where(eq(storeSettings.id, "default"))
+      .get(),
+    db
+      .select({
+        slug: products.slug,
+        updatedAt: products.updatedAt,
+        publishedAt: products.publishedAt,
+      })
+      .from(products)
+      .where(eq(products.status, "published"))
+      .orderBy(asc(products.sortOrder))
+      .all(),
+    db
+      .select({
+        slug: collections.slug,
+        updatedAt: collections.updatedAt,
+      })
+      .from(collections)
+      .where(and(eq(collections.isVisible, true), isNull(collections.archivedAt)))
+      .orderBy(asc(collections.sortOrder))
+      .all(),
+  ]);
+
+  const fallbackDate = new Date();
+  return {
+    defaultLanguage: settingsRow?.defaultLanguage ?? "en",
+    products: productRows.map((row) => ({
+      slug: row.slug,
+      lastModified: row.updatedAt ?? row.publishedAt ?? fallbackDate,
+    })),
+    collections: collectionRows.map((row) => ({
+      slug: row.slug,
+      lastModified: row.updatedAt ?? fallbackDate,
+    })),
+  };
+}
+
+export const getSitemapEntries = cache(async (): Promise<StorefrontSitemapData> => {
+  const db = await getDb();
+  return querySitemapEntries(db);
+});
+
 export function createStorefrontDb(d1: D1Database): AppDatabase {
   return createDb(d1);
 }
