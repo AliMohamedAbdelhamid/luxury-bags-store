@@ -9,6 +9,7 @@ import {
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import {
   getHomePageData,
   type StorefrontCollectionSummary,
@@ -51,8 +52,16 @@ export function HomeViewContent({
     pickLocalized(locale, site.heroCtaTextEn, site.heroCtaTextAr) ||
     dict.common.viewAllProducts;
   const heroCtaTarget = resolveHeroCtaTarget(site.heroCtaHref, locale);
-  const heroImageUrl =
+  const rawHeroImageUrl =
     sanitizeStorefrontMediaSrc(site.heroImage?.url) ?? "/placeholders/hero-editorial.svg";
+  const heroImageUrl = buildStorefrontImageUrl(
+    {
+      url: rawHeroImageUrl,
+      width: site.heroImage?.width ?? null,
+      height: site.heroImage?.height ?? null,
+    },
+    "hero",
+  );
   const heroImageAlt =
     pickLocalized(locale, site.heroImage?.altEn, site.heroImage?.altAr) ||
     heroTitle;
@@ -143,6 +152,7 @@ export function HomeViewContent({
               alt={heroImageAlt}
               width={site.heroImage?.width ?? 1200}
               height={site.heroImage?.height ?? 1400}
+              sizes="(max-width: 900px) 100vw, 48vw"
               priority
             />
           </div>
@@ -357,10 +367,11 @@ export function HomeViewContent({
                 {safeGalleryUrls.slice(0, 4).map((url, idx) => (
                   <div key={`${url}-${idx}`} className="instagram-tile">
                     <Image
-                      src={url}
+                      src={buildStorefrontImageUrl(url, "gallery")}
                       alt={`${dict.home.instagramTitle} ${idx + 1}`}
                       width={600}
                       height={600}
+                      sizes="(max-width: 768px) 50vw, 25vw"
                     />
                   </div>
                 ))}

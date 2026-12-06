@@ -134,6 +134,7 @@ export function ProductDetailClient({
                 alt={activeAlt}
                 width={activeImage.media.width ?? 900}
                 height={activeImage.media.height ?? 1125}
+                sizes="(max-width: 900px) 100vw, 55vw"
                 priority
               />
               <span className="pdp-zoom-badge" aria-hidden="true">
@@ -203,6 +204,7 @@ export function ProductDetailClient({
                       alt={thumbAlt}
                       width={item.media.width ?? 240}
                       height={item.media.height ?? 240}
+                      sizes="96px"
                     />
                   </button>
                 );

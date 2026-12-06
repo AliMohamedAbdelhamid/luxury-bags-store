@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import {
   collections,
@@ -454,32 +454,45 @@ interface AllReferenceSnapshot {
   }>;
 }
 
-async function loadReferenceSnapshot(
+async function hydrateReferenceSnapshotForAssets(
   db: AppDatabase,
+  assetIds: string[],
 ): Promise<AllReferenceSnapshot> {
+  const uniqueIds = Array.from(new Set(assetIds.filter(Boolean)));
   const [productImageRows, collectionRows, settingsRows, siteRows] =
     await Promise.all([
-      db
-        .select({
-          mediaAssetId: productImages.mediaAssetId,
-          productId: products.id,
-          productNameEn: products.nameEn,
-          productSlug: products.slug,
-          isPrimary: productImages.isPrimary,
-        })
-        .from(productImages)
-        .innerJoin(products, eq(productImages.productId, products.id))
-        .all(),
-      db
-        .select({
-          id: collections.id,
-          nameEn: collections.nameEn,
-          slug: collections.slug,
-          coverMediaId: collections.coverMediaId,
-          bannerMediaId: collections.bannerMediaId,
-        })
-        .from(collections)
-        .all(),
+      uniqueIds.length > 0
+        ? db
+            .select({
+              mediaAssetId: productImages.mediaAssetId,
+              productId: products.id,
+              productNameEn: products.nameEn,
+              productSlug: products.slug,
+              isPrimary: productImages.isPrimary,
+            })
+            .from(productImages)
+            .innerJoin(products, eq(productImages.productId, products.id))
+            .where(inArray(productImages.mediaAssetId, uniqueIds))
+            .all()
+        : Promise.resolve([]),
+      uniqueIds.length > 0
+        ? db
+            .select({
+              id: collections.id,
+              nameEn: collections.nameEn,
+              slug: collections.slug,
+              coverMediaId: collections.coverMediaId,
+              bannerMediaId: collections.bannerMediaId,
+            })
+            .from(collections)
+            .where(
+              or(
+                inArray(collections.coverMediaId, uniqueIds),
+                inArray(collections.bannerMediaId, uniqueIds),
+              ),
+            )
+            .all()
+        : Promise.resolve([]),
       db
         .select({
           id: storeSettings.id,
@@ -506,6 +519,51 @@ async function loadReferenceSnapshot(
     settingsRows,
     siteRows,
   };
+}
+
+function buildGalleryCandidateCondition(rawUrl: string): SQL | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const conditions: SQL[] = [
+    eq(mediaAssets.url, trimmed),
+    eq(mediaAssets.filePath, trimmed),
+  ];
+  const noLeading = trimmed.replace(/^\/+/, "");
+  if (noLeading && noLeading !== trimmed) {
+    conditions.push(eq(mediaAssets.filePath, noLeading));
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    const originAndPath = `${parsed.origin}${cleanPath}`;
+    conditions.push(
+      sql`substr(${mediaAssets.url}, 1, ${originAndPath.length}) = ${originAndPath}`,
+    );
+    if (cleanPath.length > 1) {
+      conditions.push(
+        sql`(length(ltrim(${mediaAssets.filePath}, '/')) > 0 AND instr(${cleanPath}, ltrim(${mediaAssets.filePath}, '/')) > 0)`,
+      );
+    }
+  } catch {
+    // Non-URL gallery string; exact matches above suffice.
+  }
+
+  return or(...conditions) ?? null;
+}
+
+function buildStaticReferenceCountExpr(counts: Map<string, number>): SQL<number> {
+  const entries = Array.from(counts.entries()).filter(([, count]) => count > 0);
+  if (entries.length === 0) {
+    return sql<number>`0`;
+  }
+  const branches = entries.map(
+    ([id, count]) => sql`WHEN ${id} THEN ${count}`,
+  );
+  return sql<number>`(CASE ${mediaAssets.id} ${sql.join(branches, sql` `)} ELSE 0 END)`;
 }
 
 function buildReferenceSummaryFromSnapshot(
@@ -645,7 +703,7 @@ export async function inspectMediaAssetReferences(
     return null;
   }
 
-  const snapshot = await loadReferenceSnapshot(db);
+  const snapshot = await hydrateReferenceSnapshotForAssets(db, [existing.id]);
   return buildReferenceSummaryFromSnapshot(existing, snapshot);
 }
 
@@ -668,103 +726,268 @@ export async function queryAdminMediaLibrary(
   const mimeFilter = filters.mimeType ?? "all";
   const q = filters.q?.trim().toLowerCase() || "";
 
-  const [assetRows, snapshot] = await Promise.all([
-    db.select().from(mediaAssets).orderBy(desc(mediaAssets.createdAt)).all(),
-    loadReferenceSnapshot(db),
+  // 1. Read singleton brand/site rows (1 row each) so gallery URL and hero/logo IDs
+  //    can be folded into SQL reference counts without loading every media asset.
+  const [settingsRows, siteRows] = await Promise.all([
+    db
+      .select({
+        id: storeSettings.id,
+        brandNameEn: storeSettings.brandNameEn,
+        logoMediaId: storeSettings.logoMediaId,
+        faviconMediaId: storeSettings.faviconMediaId,
+        ogMediaId: storeSettings.ogMediaId,
+      })
+      .from(storeSettings)
+      .all(),
+    db
+      .select({
+        id: siteContent.id,
+        heroMediaId: siteContent.heroMediaId,
+        instagramGalleryUrls: siteContent.instagramGalleryUrls,
+      })
+      .from(siteContent)
+      .all(),
   ]);
 
-  const summary: AdminMediaLibrarySummary = {
-    totalAssets: 0,
-    referencedAssets: 0,
-    unusedAssets: 0,
-    totalSizeBytes: 0,
+  const staticRefCounts = new Map<string, number>();
+  const addStaticRef = (id: string | null | undefined) => {
+    if (id) {
+      staticRefCounts.set(id, (staticRefCounts.get(id) ?? 0) + 1);
+    }
   };
-
-  const hydrated: AdminMediaLibraryItem[] = [];
-  for (const row of assetRows) {
-    const references = buildReferenceSummaryFromSnapshot(row, snapshot);
-    summary.totalAssets += 1;
-    summary.totalSizeBytes += row.sizeBytes;
-    if (references.totalCount > 0) {
-      summary.referencedAssets += 1;
-    } else {
-      summary.unusedAssets += 1;
-    }
-
-    if (usageFilter === "referenced" && references.totalCount === 0) continue;
-    if (usageFilter === "unused" && references.totalCount > 0) continue;
-
-    if (mimeFilter !== "all") {
-      if (mimeFilter === "other") {
-        if (
-          [
-            "image/jpeg",
-            "image/png",
-            "image/webp",
-            "image/avif",
-          ].includes(row.mimeType.toLowerCase())
-        ) {
-          continue;
-        }
-      } else if (row.mimeType.toLowerCase() !== mimeFilter) {
-        continue;
-      }
-    }
-
-    if (q) {
-      const matches =
-        row.fileName.toLowerCase().includes(q) ||
-        row.filePath.toLowerCase().includes(q) ||
-        row.url.toLowerCase().includes(q) ||
-        (row.altEn?.toLowerCase().includes(q) ?? false) ||
-        (row.altAr?.toLowerCase().includes(q) ?? false);
-      if (!matches) continue;
-    }
-
-    hydrated.push({
-      id: row.id,
-      provider: row.provider,
-      url: row.url,
-      filePath: row.filePath,
-      fileName: row.fileName,
-      mimeType: row.mimeType,
-      sizeBytes: row.sizeBytes,
-      width: row.width,
-      height: row.height,
-      altEn: row.altEn,
-      altAr: row.altAr,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      references,
-    });
+  for (const setting of settingsRows) {
+    addStaticRef(setting.logoMediaId);
+    addStaticRef(setting.faviconMediaId);
+    addStaticRef(setting.ogMediaId);
   }
 
-  hydrated.sort((a, b) => {
+  const rawGalleryUrls: string[] = [];
+  for (const site of siteRows) {
+    addStaticRef(site.heroMediaId);
+    if (Array.isArray(site.instagramGalleryUrls)) {
+      for (const rawUrl of site.instagramGalleryUrls) {
+        if (typeof rawUrl === "string" && rawUrl.trim().length > 0) {
+          rawGalleryUrls.push(rawUrl);
+        }
+      }
+    }
+  }
+
+  if (rawGalleryUrls.length > 0) {
+    const candidateConditions = rawGalleryUrls
+      .map(buildGalleryCandidateCondition)
+      .filter((cond): cond is SQL => Boolean(cond));
+    if (candidateConditions.length > 0) {
+      const candidateAssets = await db
+        .select({
+          id: mediaAssets.id,
+          url: mediaAssets.url,
+          filePath: mediaAssets.filePath,
+        })
+        .from(mediaAssets)
+        .where(or(...candidateConditions))
+        .all();
+
+      for (const candidate of candidateAssets) {
+        for (const rawUrl of rawGalleryUrls) {
+          if (doesGalleryUrlMatchMediaAsset(rawUrl, candidate)) {
+            addStaticRef(candidate.id);
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Express total per-asset reference count in SQL across all 6 reference locations.
+  const staticCountExpr = buildStaticReferenceCountExpr(staticRefCounts);
+  const totalRefCountExpr = sql<number>`(
+    COALESCE((
+      SELECT COUNT(*) FROM ${productImages} pi
+      INNER JOIN ${products} p ON p.id = pi.product_id
+      WHERE pi.media_asset_id = ${mediaAssets.id}
+    ), 0)
+    + COALESCE((
+      SELECT COUNT(*) FROM ${collections} c
+      WHERE c.cover_media_id = ${mediaAssets.id}
+    ), 0)
+    + COALESCE((
+      SELECT COUNT(*) FROM ${collections} c
+      WHERE c.banner_media_id = ${mediaAssets.id}
+    ), 0)
+    + ${staticCountExpr}
+  )`;
+
+  // 3. Build SQL WHERE filters matching previous semantics.
+  const whereConditions: SQL[] = [];
+  if (usageFilter === "referenced") {
+    whereConditions.push(sql`${totalRefCountExpr} > 0`);
+  } else if (usageFilter === "unused") {
+    whereConditions.push(sql`${totalRefCountExpr} = 0`);
+  }
+
+  if (mimeFilter === "other") {
+    whereConditions.push(
+      sql`lower(${mediaAssets.mimeType}) NOT IN ('image/jpeg', 'image/png', 'image/webp', 'image/avif')`,
+    );
+  } else if (mimeFilter !== "all") {
+    whereConditions.push(sql`lower(${mediaAssets.mimeType}) = ${mimeFilter}`);
+  }
+
+  if (q) {
+    const searchCondition = or(
+      sql`instr(lower(${mediaAssets.fileName}), ${q}) > 0`,
+      sql`instr(lower(${mediaAssets.filePath}), ${q}) > 0`,
+      sql`instr(lower(${mediaAssets.url}), ${q}) > 0`,
+      sql`instr(lower(COALESCE(${mediaAssets.altEn}, '')), ${q}) > 0`,
+      sql`instr(lower(COALESCE(${mediaAssets.altAr}, '')), ${q}) > 0`,
+    );
+    if (searchCondition) {
+      whereConditions.push(searchCondition);
+    }
+  }
+
+  const whereClause =
+    whereConditions.length > 0 ? and(...whereConditions) : undefined;
+
+  const orderByClause = (() => {
     switch (sortKey) {
       case "oldest":
-        return a.createdAt.getTime() - b.createdAt.getTime();
+        return [asc(mediaAssets.createdAt), asc(mediaAssets.id)];
       case "name_asc":
-        return a.fileName.localeCompare(b.fileName);
+        return [sql`${mediaAssets.fileName} COLLATE NOCASE ASC`, asc(mediaAssets.id)];
       case "size_desc":
-        return b.sizeBytes - a.sizeBytes || b.createdAt.getTime() - a.createdAt.getTime();
+        return [desc(mediaAssets.sizeBytes), desc(mediaAssets.createdAt)];
       case "most_used":
-        return (
-          b.references.totalCount - a.references.totalCount ||
-          b.createdAt.getTime() - a.createdAt.getTime()
-        );
+        return [sql`${totalRefCountExpr} DESC`, desc(mediaAssets.createdAt)];
       case "newest":
       default:
-        return b.createdAt.getTime() - a.createdAt.getTime();
+        return [desc(mediaAssets.createdAt), desc(mediaAssets.id)];
     }
-  });
+  })();
 
-  const total = hydrated.length;
+  // 4. Compute unfiltered KPI summary and filtered total count in SQL.
+  const [summaryRow, filteredCountRow] = await Promise.all([
+    db
+      .select({
+        totalAssets: sql<number>`COUNT(*)`,
+        totalSizeBytes: sql<number>`COALESCE(SUM(${mediaAssets.sizeBytes}), 0)`,
+        referencedAssets: sql<number>`COALESCE(SUM(CASE WHEN ${totalRefCountExpr} > 0 THEN 1 ELSE 0 END), 0)`,
+      })
+      .from(mediaAssets)
+      .get(),
+    whereClause
+      ? db
+          .select({ count: sql<number>`COUNT(*)` })
+          .from(mediaAssets)
+          .where(whereClause)
+          .get()
+      : Promise.resolve(undefined),
+  ]);
+
+  const totalAssets = Number(summaryRow?.totalAssets ?? 0);
+  const referencedAssets = Number(summaryRow?.referencedAssets ?? 0);
+  const summary: AdminMediaLibrarySummary = {
+    totalAssets,
+    referencedAssets,
+    unusedAssets: Math.max(0, totalAssets - referencedAssets),
+    totalSizeBytes: Number(summaryRow?.totalSizeBytes ?? 0),
+  };
+
+  const total = whereClause
+    ? Number(filteredCountRow?.count ?? 0)
+    : totalAssets;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(requestedPage, totalPages);
-  const start = (safePage - 1) * pageSize;
+  const offset = (safePage - 1) * pageSize;
+
+  if (total === 0) {
+    return {
+      items: [],
+      summary,
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+    };
+  }
+
+  // 5. Fetch ONLY the current page's asset rows (`LIMIT` / `OFFSET`) and hydrate
+  //    detailed reference items only for those <= pageSize rows.
+  const basePageQuery = db
+    .select()
+    .from(mediaAssets);
+  const filteredPageQuery = whereClause
+    ? basePageQuery.where(whereClause)
+    : basePageQuery;
+
+  const pageRows = await filteredPageQuery
+    .orderBy(...orderByClause)
+    .limit(pageSize)
+    .offset(offset)
+    .all();
+
+  const pageAssetIds = pageRows.map((row) => row.id);
+  const [pageProductImageRows, pageCollectionRows] = await Promise.all([
+    pageAssetIds.length > 0
+      ? db
+          .select({
+            mediaAssetId: productImages.mediaAssetId,
+            productId: products.id,
+            productNameEn: products.nameEn,
+            productSlug: products.slug,
+            isPrimary: productImages.isPrimary,
+          })
+          .from(productImages)
+          .innerJoin(products, eq(productImages.productId, products.id))
+          .where(inArray(productImages.mediaAssetId, pageAssetIds))
+          .all()
+      : Promise.resolve([]),
+    pageAssetIds.length > 0
+      ? db
+          .select({
+            id: collections.id,
+            nameEn: collections.nameEn,
+            slug: collections.slug,
+            coverMediaId: collections.coverMediaId,
+            bannerMediaId: collections.bannerMediaId,
+          })
+          .from(collections)
+          .where(
+            or(
+              inArray(collections.coverMediaId, pageAssetIds),
+              inArray(collections.bannerMediaId, pageAssetIds),
+            ),
+          )
+          .all()
+      : Promise.resolve([]),
+  ]);
+
+  const pageSnapshot: AllReferenceSnapshot = {
+    productImageRows: pageProductImageRows,
+    collectionRows: pageCollectionRows,
+    settingsRows,
+    siteRows,
+  };
+
+  const items: AdminMediaLibraryItem[] = pageRows.map((row) => ({
+    id: row.id,
+    provider: row.provider,
+    url: row.url,
+    filePath: row.filePath,
+    fileName: row.fileName,
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    width: row.width,
+    height: row.height,
+    altEn: row.altEn,
+    altAr: row.altAr,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    references: buildReferenceSummaryFromSnapshot(row, pageSnapshot),
+  }));
 
   return {
-    items: hydrated.slice(start, start + pageSize),
+    items,
     summary,
     total,
     page: safePage,
@@ -792,7 +1015,7 @@ export async function deleteMediaAssetStrict(
     return { deleted: false, reason: "not_found" };
   }
 
-  const snapshot = await loadReferenceSnapshot(db);
+  const snapshot = await hydrateReferenceSnapshotForAssets(db, [mediaAssetId]);
   const references = buildReferenceSummaryFromSnapshot(existing, snapshot);
   if (references.totalCount > 0) {
     return { deleted: false, reason: "in_use", references };
@@ -832,7 +1055,7 @@ export async function deleteMediaAssetIfUnreferenced(
     return { deleted: false, reason: "not_found" };
   }
 
-  const snapshot = await loadReferenceSnapshot(db);
+  const snapshot = await hydrateReferenceSnapshotForAssets(db, [mediaAssetId]);
   const references = buildReferenceSummaryFromSnapshot(existing, snapshot);
   if (references.totalCount > 0) {
     return { deleted: false, reason: "in_use", references };

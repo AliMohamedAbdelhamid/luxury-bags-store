@@ -7,6 +7,7 @@ import {
   type StorefrontDictionary,
 } from "@/lib/storefront/i18n";
 import type { StorefrontSettingsData } from "@/lib/storefront/queries";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import {
   sanitizeExternalHttpUrl,
   sanitizeStorefrontMediaSrc,
@@ -37,7 +38,17 @@ export function Footer({
       settings.brandDescriptionEn,
       settings.brandDescriptionAr,
     ) || dict.footer.editorialNote;
-  const logoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
+  const rawLogoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
+  const logoUrl = rawLogoUrl
+    ? buildStorefrontImageUrl(
+        {
+          url: rawLogoUrl,
+          width: settings.logo?.width ?? null,
+          height: settings.logo?.height ?? null,
+        },
+        "logo",
+      )
+    : null;
   const logoAlt =
     pickLocalized(locale, settings.logo?.altEn, settings.logo?.altAr) ||
     brandName;
@@ -78,6 +89,7 @@ export function Footer({
                     alt={logoAlt}
                     width={140}
                     height={36}
+                    sizes="140px"
                     className="footer-logo-img"
                   />
                 </span>

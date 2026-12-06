@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "@/db";
-import { collections, mediaAssets, products } from "@/db/schema";
+import {
+  collections,
+  mediaAssets,
+  productCollections,
+  productImages,
+  products,
+} from "@/db/schema";
 import { updateAdminSettingsBundle } from "@/lib/admin/settings";
 import {
   queryCollectionDetailBySlug,
@@ -294,6 +300,173 @@ describe("local D1 storefront queries and seeded catalog visibility", () => {
       expect(site.showFeaturedCollections).toBe(true);
       expect(site.productsSeoTitleEn).toBe("Custom Step 5 Products");
     } finally {
+      await db.delete(mediaAssets).where(inArray(mediaAssets.id, mediaIds)).run();
+    }
+  });
+
+  it("hydrates primary cover images and fallback covers cleanly alongside SQL GROUP BY collection counts", async () => {
+    const db = createDb(proxy.env.DB);
+    const suffix = randomUUID().slice(0, 8);
+    const now = new Date();
+
+    const colId = `m53-col-${suffix}`;
+    const colSlug = `m53-col-${suffix}`;
+    const prodPrimaryId = `m53-prod-prim-${suffix}`;
+    const prodFallbackId = `m53-prod-fall-${suffix}`;
+    const prodDraftId = `m53-prod-draft-${suffix}`;
+    const mediaIds = [
+      `m53-m1-${suffix}`,
+      `m53-m2-${suffix}`,
+      `m53-m3-${suffix}`,
+      `m53-m4-${suffix}`,
+    ];
+
+    await db
+      .insert(mediaAssets)
+      .values(
+        mediaIds.map((id, idx) => ({
+          id,
+          provider: "imagekit",
+          providerFileId: `pf-${id}`,
+          url: `https://ik.imagekit.io/demo/m53/${id}.jpg`,
+          filePath: `/m53/${id}.jpg`,
+          fileName: `${id}.jpg`,
+          mimeType: "image/jpeg",
+          sizeBytes: 1024 + idx * 100,
+          width: 1600,
+          height: 2000,
+          createdAt: now,
+        })),
+      )
+      .run();
+
+    await db
+      .insert(collections)
+      .values({
+        id: colId,
+        slug: colSlug,
+        nameEn: `M5.3 Collection ${suffix}`,
+        nameAr: `مجموعة ${suffix}`,
+        isVisible: true,
+        sortOrder: 90,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+
+    await db
+      .insert(products)
+      .values([
+        {
+          id: prodPrimaryId,
+          slug: `m53-primary-${suffix}`,
+          nameEn: "Primary Cover Bag",
+          nameAr: "حقيبة غلاف",
+          descriptionEn: "Primary cover test.",
+          descriptionAr: "اختبار.",
+          priceAmount: 5000,
+          status: "published",
+          sortOrder: 91,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: prodFallbackId,
+          slug: `m53-fallback-${suffix}`,
+          nameEn: "Fallback Cover Bag",
+          nameAr: "حقيبة بديلة",
+          descriptionEn: "Fallback cover test.",
+          descriptionAr: "اختبار.",
+          priceAmount: 6000,
+          status: "published",
+          sortOrder: 92,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: prodDraftId,
+          slug: `m53-draft-${suffix}`,
+          nameEn: "Draft Hidden Bag",
+          nameAr: "مسودة",
+          descriptionEn: "Draft.",
+          descriptionAr: "مسودة.",
+          priceAmount: 4000,
+          status: "draft",
+          sortOrder: 93,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ])
+      .run();
+
+    await db
+      .insert(productCollections)
+      .values([
+        { productId: prodPrimaryId, collectionId: colId, sortOrder: 0 },
+        { productId: prodFallbackId, collectionId: colId, sortOrder: 1 },
+        { productId: prodDraftId, collectionId: colId, sortOrder: 2 },
+      ])
+      .run();
+
+    // Primary product has non-primary sortOrder=0 and primary sortOrder=1;
+    // Fallback product has ONLY non-primary rows at sortOrder=0 and sortOrder=1.
+    await db
+      .insert(productImages)
+      .values([
+        {
+          id: `pi-1-${suffix}`,
+          productId: prodPrimaryId,
+          mediaAssetId: mediaIds[0]!,
+          isPrimary: false,
+          sortOrder: 0,
+          createdAt: now,
+        },
+        {
+          id: `pi-2-${suffix}`,
+          productId: prodPrimaryId,
+          mediaAssetId: mediaIds[1]!,
+          isPrimary: true,
+          sortOrder: 1,
+          createdAt: now,
+        },
+        {
+          id: `pi-3-${suffix}`,
+          productId: prodFallbackId,
+          mediaAssetId: mediaIds[2]!,
+          isPrimary: false,
+          sortOrder: 0,
+          createdAt: now,
+        },
+        {
+          id: `pi-4-${suffix}`,
+          productId: prodFallbackId,
+          mediaAssetId: mediaIds[3]!,
+          isPrimary: false,
+          sortOrder: 1,
+          createdAt: now,
+        },
+      ])
+      .run();
+
+    try {
+      const [cols, prods] = await Promise.all([
+        queryVisibleCollections(db),
+        queryPublishedProducts(db),
+      ]);
+
+      const col = cols.find((c) => c.id === colId);
+      expect(col?.productCount).toBe(2);
+
+      const pPrim = prods.find((p) => p.id === prodPrimaryId);
+      const pFall = prods.find((p) => p.id === prodFallbackId);
+      expect(pPrim?.coverImage?.id).toBe(mediaIds[1]);
+      expect(pFall?.coverImage?.id).toBe(mediaIds[2]);
+    } finally {
+      await db
+        .delete(products)
+        .where(inArray(products.id, [prodPrimaryId, prodFallbackId, prodDraftId]))
+        .run();
+      await db.delete(collections).where(eq(collections.id, colId)).run();
       await db.delete(mediaAssets).where(inArray(mediaAssets.id, mediaIds)).run();
     }
   });

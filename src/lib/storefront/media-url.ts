@@ -1,10 +1,29 @@
 export type StorefrontImageVariant = "thumb" | "main" | "zoom";
 
+export type StorefrontImagePreset =
+  | StorefrontImageVariant
+  | "card"
+  | "hero"
+  | "banner"
+  | "gallery"
+  | "logo";
+
 const IMAGEKIT_HOST_SUFFIX = "ik.imagekit.io";
 /** ImageKit free-plan transformation ceiling is 25 MP; target slightly below to ensure reliable delivery. */
 const SAFE_TRANSFORM_MAX_PIXELS = 24_000_000;
-const MAIN_MAX_WIDTH = 1200;
-const THUMB_MAX_WIDTH = 280;
+
+const WIDTH_QUALITY_PRESETS: Record<
+  Exclude<StorefrontImagePreset, "zoom">,
+  { maxWidth: number; quality: number }
+> = {
+  thumb: { maxWidth: 280, quality: 75 },
+  logo: { maxWidth: 320, quality: 85 },
+  gallery: { maxWidth: 640, quality: 80 },
+  card: { maxWidth: 720, quality: 80 },
+  main: { maxWidth: 1200, quality: 82 },
+  hero: { maxWidth: 1440, quality: 84 },
+  banner: { maxWidth: 1600, quality: 82 },
+};
 
 export function isImageKitUrl(rawUrl: string): boolean {
   try {
@@ -37,15 +56,25 @@ function buildZoomTransformParams(
 }
 
 /**
- * Generates client-safe storefront ImageKit URLs:
- * - `thumb` / `main`: optimized compressed widths for fast gallery rendering
- * - `zoom`: original-dimension high-resolution transform (requested only when Lightbox opens)
- * Non-ImageKit or relative assets (e.g. `/placeholders/*.svg`) are returned unchanged.
+ * Generates responsive ImageKit URLs with `f-auto` modern format negotiation
+ * and preset-bounded widths/quality without modifying stored originals.
+ * Non-ImageKit URLs (e.g. `/placeholders/*.svg`, external gallery URLs) are returned unchanged.
  */
-export function buildStorefrontGalleryImageUrl(
-  media: { url: string; width: number | null; height: number | null },
-  variant: StorefrontImageVariant,
+export function buildStorefrontImageUrl(
+  input:
+    | string
+    | { url: string; width?: number | null; height?: number | null },
+  preset: StorefrontImagePreset,
 ): string {
+  const media =
+    typeof input === "string"
+      ? { url: input, width: null, height: null }
+      : {
+          url: input.url,
+          width: input.width ?? null,
+          height: input.height ?? null,
+        };
+
   const trimmed = media.url.trim();
   if (!trimmed || !isImageKitUrl(trimmed)) {
     return trimmed;
@@ -59,22 +88,30 @@ export function buildStorefrontGalleryImageUrl(
   }
 
   let trValue: string;
-  if (variant === "thumb") {
-    const targetW =
-      media.width && media.width > 0
-        ? Math.min(THUMB_MAX_WIDTH, media.width)
-        : THUMB_MAX_WIDTH;
-    trValue = `w-${targetW},q-75,f-auto`;
-  } else if (variant === "main") {
-    const targetW =
-      media.width && media.width > 0
-        ? Math.min(MAIN_MAX_WIDTH, media.width)
-        : MAIN_MAX_WIDTH;
-    trValue = `w-${targetW},q-82,f-auto`;
-  } else {
+  if (preset === "zoom") {
     trValue = buildZoomTransformParams(media.width, media.height);
+  } else {
+    const config = WIDTH_QUALITY_PRESETS[preset];
+    const targetW =
+      media.width && media.width > 0
+        ? Math.min(config.maxWidth, media.width)
+        : config.maxWidth;
+    trValue = `w-${targetW},q-${config.quality},f-auto`;
   }
 
   parsed.searchParams.set("tr", trValue);
   return parsed.toString();
+}
+
+/**
+ * Generates client-safe storefront gallery ImageKit URLs:
+ * - `thumb` / `main`: optimized compressed widths for fast gallery rendering
+ * - `zoom`: original-dimension high-resolution transform (requested only when Lightbox opens)
+ * Non-ImageKit or relative assets (e.g. `/placeholders/*.svg`) are returned unchanged.
+ */
+export function buildStorefrontGalleryImageUrl(
+  media: { url: string; width: number | null; height: number | null },
+  variant: StorefrontImageVariant,
+): string {
+  return buildStorefrontImageUrl(media, variant);
 }

@@ -7,6 +7,7 @@ import {
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import type { StorefrontProductSummary } from "@/lib/storefront/queries";
 
 interface ProductCardProps {
@@ -18,7 +19,9 @@ interface ProductCardProps {
 export function ProductCard({ product, currency, locale }: ProductCardProps) {
   const dict = getDictionary(locale);
   const name = pickLocalized(locale, product.nameEn, product.nameAr);
-  const coverUrl = product.coverImage?.url ?? "/placeholders/bag-espresso.svg";
+  const coverUrl = product.coverImage
+    ? buildStorefrontImageUrl(product.coverImage, "card")
+    : "/placeholders/bag-espresso.svg";
   const coverAlt =
     pickLocalized(
       locale,
@@ -37,6 +40,7 @@ export function ProductCard({ product, currency, locale }: ProductCardProps) {
             alt={coverAlt}
             width={product.coverImage?.width ?? 800}
             height={product.coverImage?.height ?? 1000}
+            sizes="(max-width: 520px) 100vw, (max-width: 820px) 50vw, (max-width: 1080px) 33vw, 25vw"
           />
           {product.isNewArrival || product.isBestSeller ? (
             <div className="badge-row">

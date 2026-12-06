@@ -130,6 +130,7 @@ export function HeaderNav({
               alt={logoAlt}
               width={140}
               height={36}
+              sizes="140px"
               className="brand-logo-img"
               priority
             />

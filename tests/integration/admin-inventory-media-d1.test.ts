@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "@/db";
 import { mediaAssets, productVariants, products } from "@/db/schema/catalog";
@@ -443,5 +443,165 @@ describe("M4.4 inventory & media library D1 integration", () => {
     expect(
       await db.select().from(mediaAssets).where(eq(mediaAssets.id, asset.id)).get(),
     ).toBeUndefined();
+  });
+
+  it("supports SQL-pushed Admin Media Library pagination, search escaping, MIME filters, sorting, and accurate summary totals", async () => {
+    const db = createDb(proxy.env.DB);
+    const suffix = randomUUID().slice(0, 8);
+    const t0 = new Date("2026-01-01T00:00:00Z");
+    const t1 = new Date("2026-01-02T00:00:00Z");
+    const t2 = new Date("2026-01-03T00:00:00Z");
+    const t3 = new Date("2026-01-04T00:00:00Z");
+
+    const ids = [
+      `m53-lib-a-${suffix}`,
+      `m53-lib-b-${suffix}`,
+      `m53-lib-c-${suffix}`,
+      `m53-lib-d-${suffix}`,
+    ];
+
+    await db
+      .insert(mediaAssets)
+      .values([
+        {
+          id: ids[0]!,
+          provider: "imagekit",
+          providerFileId: `pf-${ids[0]}`,
+          url: `https://ik.imagekit.io/demo/m53-pag/alpha_${suffix}.jpg`,
+          filePath: `/m53-pag/alpha_${suffix}.jpg`,
+          fileName: `alpha_${suffix}.jpg`,
+          mimeType: "image/jpeg",
+          sizeBytes: 1000,
+          altEn: `100% Genuine ${suffix}`,
+          createdAt: t0,
+        },
+        {
+          id: ids[1]!,
+          provider: "imagekit",
+          providerFileId: `pf-${ids[1]}`,
+          url: `https://ik.imagekit.io/demo/m53-pag/Beta_${suffix}.png`,
+          filePath: `/m53-pag/Beta_${suffix}.png`,
+          fileName: `Beta_${suffix}.png`,
+          mimeType: "image/png",
+          sizeBytes: 5000,
+          altEn: `Beta bag ${suffix}`,
+          createdAt: t1,
+        },
+        {
+          id: ids[2]!,
+          provider: "imagekit",
+          providerFileId: `pf-${ids[2]}`,
+          url: `https://ik.imagekit.io/demo/m53-pag/gamma_${suffix}.svg`,
+          filePath: `/m53-pag/gamma_${suffix}.svg`,
+          fileName: `gamma_${suffix}.svg`,
+          mimeType: "image/svg+xml",
+          sizeBytes: 2500,
+          altEn: `Gamma vector ${suffix}`,
+          createdAt: t2,
+        },
+        {
+          id: ids[3]!,
+          provider: "imagekit",
+          providerFileId: `pf-${ids[3]}`,
+          url: `https://ik.imagekit.io/demo/m53-pag/delta_${suffix}.webp`,
+          filePath: `/m53-pag/delta_${suffix}.webp`,
+          fileName: `delta_${suffix}.webp`,
+          mimeType: "image/webp",
+          sizeBytes: 3000,
+          altEn: `Delta clutch ${suffix}`,
+          createdAt: t3,
+        },
+      ])
+      .run();
+
+    const prod = await createAdminProduct(db, {
+      nameEn: `Pagination Bag ${suffix}`,
+      nameAr: `حقيبة ${suffix}`,
+      slug: `pag-bag-${suffix}`,
+      status: "draft",
+      priceAmount: 2500,
+      isFeatured: false,
+      isBestSeller: false,
+      isNewArrival: false,
+      inventoryMode: "product",
+      availability: "in_stock",
+      stockQuantity: 3,
+      lowStockThreshold: 1,
+      images: [
+        { mediaAssetId: ids[1]!, isPrimary: true },
+        { mediaAssetId: ids[0]!, isPrimary: false },
+      ],
+    });
+
+    await db
+      .update(siteContentTable)
+      .set({
+        instagramGalleryUrls: [
+          `https://ik.imagekit.io/demo/tr:w-640,f-auto/m53-pag/Beta_${suffix}.png`,
+        ],
+      })
+      .where(eq(siteContentTable.id, "default"))
+      .run();
+
+    try {
+      // Unfiltered page 1 & page 2 with pageSize = 2
+      const p1 = await queryAdminMediaLibrary(db, {
+        q: suffix,
+        page: 1,
+        pageSize: 2,
+        sort: "name_asc",
+      });
+      expect(p1.total).toBe(4);
+      expect(p1.totalPages).toBe(2);
+      expect(p1.page).toBe(1);
+      expect(p1.items.map((i) => i.id)).toEqual([ids[0], ids[1]]);
+      expect(p1.items[1]?.references.totalCount).toBe(2);
+
+      const p2 = await queryAdminMediaLibrary(db, {
+        q: suffix,
+        page: 99,
+        pageSize: 2,
+        sort: "name_asc",
+      });
+      expect(p2.page).toBe(2);
+      expect(p2.items.map((i) => i.id)).toEqual([ids[3], ids[2]]);
+
+      // Escaped literal `%` search matches only "100% Genuine"
+      const literalPct = await queryAdminMediaLibrary(db, {
+        q: `100% Genuine ${suffix}`,
+      });
+      expect(literalPct.items.map((i) => i.id)).toEqual([ids[0]]);
+
+      // MIME "other" returns SVG asset
+      const mimeOther = await queryAdminMediaLibrary(db, {
+        q: suffix,
+        mimeType: "other",
+      });
+      expect(mimeOther.items.map((i) => i.id)).toEqual([ids[2]]);
+
+      // Most-used + referenced vs unused filtering + size_desc
+      const mostUsed = await queryAdminMediaLibrary(db, {
+        q: suffix,
+        usage: "referenced",
+        sort: "most_used",
+      });
+      expect(mostUsed.items.map((i) => i.id)).toEqual([ids[1], ids[0]]);
+
+      const unusedSize = await queryAdminMediaLibrary(db, {
+        q: suffix,
+        usage: "unused",
+        sort: "size_desc",
+      });
+      expect(unusedSize.items.map((i) => i.id)).toEqual([ids[3], ids[2]]);
+      expect(unusedSize.summary.totalAssets).toBeGreaterThanOrEqual(4);
+    } finally {
+      await db
+        .update(siteContentTable)
+        .set({ instagramGalleryUrls: [] })
+        .where(eq(siteContentTable.id, "default"))
+        .run();
+      await db.delete(products).where(eq(products.id, prod.id)).run();
+      await db.delete(mediaAssets).where(inArray(mediaAssets.id, ids)).run();
+    }
   });
 });

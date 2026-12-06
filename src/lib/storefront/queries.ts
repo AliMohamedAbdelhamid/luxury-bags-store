@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { createDb, getDb, type AppDatabase } from "@/db";
 import {
@@ -247,6 +247,60 @@ const DEFAULT_SITE_CONTENT: StorefrontSiteContentData = {
   contactSeoDescriptionAr: null,
 };
 
+const PRODUCT_SUMMARY_COLUMNS = {
+  id: products.id,
+  slug: products.slug,
+  sku: products.sku,
+  category: products.category,
+  nameEn: products.nameEn,
+  nameAr: products.nameAr,
+  priceAmount: products.priceAmount,
+  isFeatured: products.isFeatured,
+  isBestSeller: products.isBestSeller,
+  isNewArrival: products.isNewArrival,
+  availability: products.availability,
+  sortOrder: products.sortOrder,
+  publishedAt: products.publishedAt,
+  createdAt: products.createdAt,
+};
+
+const VARIANT_SUMMARY_COLUMNS = {
+  id: productVariants.id,
+  productId: productVariants.productId,
+  colorNameEn: productVariants.colorNameEn,
+  colorNameAr: productVariants.colorNameAr,
+  colorHex: productVariants.colorHex,
+  sku: productVariants.sku,
+  availability: productVariants.availability,
+  sortOrder: productVariants.sortOrder,
+};
+
+const MEDIA_SUMMARY_COLUMNS = {
+  id: mediaAssets.id,
+  url: mediaAssets.url,
+  altEn: mediaAssets.altEn,
+  altAr: mediaAssets.altAr,
+  width: mediaAssets.width,
+  height: mediaAssets.height,
+};
+
+type ProductSummaryRow = {
+  id: string;
+  slug: string;
+  sku: string | null;
+  category: string | null;
+  nameEn: string;
+  nameAr: string;
+  priceAmount: number;
+  isFeatured: boolean;
+  isBestSeller: boolean;
+  isNewArrival: boolean;
+  availability: AvailabilityStatus;
+  sortOrder: number;
+  publishedAt: Date | null;
+  createdAt: Date;
+};
+
 function toMediaItem(
   row:
     | {
@@ -273,32 +327,39 @@ function toMediaItem(
   };
 }
 
-export async function queryStoreSettings(db: AppDatabase): Promise<StorefrontSettingsData> {
-  const row = await db.select().from(storeSettings).where(eq(storeSettings.id, "default")).get();
-  if (!row) {
-    return DEFAULT_SETTINGS;
-  }
-
+async function fetchMediaMap(
+  db: AppDatabase,
+  rawIds: Array<string | null | undefined>,
+): Promise<Map<string, StorefrontMediaItem>> {
   const mediaIds = Array.from(
-    new Set(
-      [row.logoMediaId, row.faviconMediaId, row.ogMediaId].filter((id): id is string =>
-        Boolean(id),
-      ),
-    ),
+    new Set(rawIds.filter((id): id is string => Boolean(id))),
   );
   const mediaMap = new Map<string, StorefrontMediaItem>();
-  if (mediaIds.length > 0) {
-    const mediaRows = await db
-      .select()
-      .from(mediaAssets)
-      .where(inArray(mediaAssets.id, mediaIds))
-      .all();
-    for (const mediaRow of mediaRows) {
-      const item = toMediaItem(mediaRow);
-      if (item) {
-        mediaMap.set(mediaRow.id, item);
-      }
+  if (mediaIds.length === 0) {
+    return mediaMap;
+  }
+
+  const mediaRows = await db
+    .select(MEDIA_SUMMARY_COLUMNS)
+    .from(mediaAssets)
+    .where(inArray(mediaAssets.id, mediaIds))
+    .all();
+
+  for (const mediaRow of mediaRows) {
+    const item = toMediaItem(mediaRow);
+    if (item) {
+      mediaMap.set(mediaRow.id, item);
     }
+  }
+  return mediaMap;
+}
+
+function mapStoreSettingsRow(
+  row: typeof storeSettings.$inferSelect | undefined,
+  mediaMap: Map<string, StorefrontMediaItem>,
+): StorefrontSettingsData {
+  if (!row) {
+    return DEFAULT_SETTINGS;
   }
 
   return {
@@ -326,20 +387,12 @@ export async function queryStoreSettings(db: AppDatabase): Promise<StorefrontSet
   };
 }
 
-export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteContentData> {
-  const row = await db.select().from(siteContent).where(eq(siteContent.id, "default")).get();
+function mapSiteContentRow(
+  row: typeof siteContent.$inferSelect | undefined,
+  mediaMap: Map<string, StorefrontMediaItem>,
+): StorefrontSiteContentData {
   if (!row) {
     return DEFAULT_SITE_CONTENT;
-  }
-
-  let heroImage: StorefrontMediaItem | null = null;
-  if (row.heroMediaId) {
-    const mediaRow = await db
-      .select()
-      .from(mediaAssets)
-      .where(eq(mediaAssets.id, row.heroMediaId))
-      .get();
-    heroImage = toMediaItem(mediaRow);
   }
 
   return {
@@ -353,7 +406,7 @@ export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteC
     heroCtaTextEn: row.heroCtaTextEn,
     heroCtaTextAr: row.heroCtaTextAr,
     heroCtaHref: row.heroCtaHref,
-    heroImage,
+    heroImage: row.heroMediaId ? (mediaMap.get(row.heroMediaId) ?? null) : null,
     showFeaturedCollections: Boolean(row.showFeaturedCollections),
     showCategories: Boolean(row.showCategories),
     showBestSellers: Boolean(row.showBestSellers),
@@ -397,11 +450,66 @@ export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteC
   };
 }
 
+export async function queryStoreSettings(db: AppDatabase): Promise<StorefrontSettingsData> {
+  const row = await db.select().from(storeSettings).where(eq(storeSettings.id, "default")).get();
+  if (!row) {
+    return DEFAULT_SETTINGS;
+  }
+
+  const mediaMap = await fetchMediaMap(db, [
+    row.logoMediaId,
+    row.faviconMediaId,
+    row.ogMediaId,
+  ]);
+  return mapStoreSettingsRow(row, mediaMap);
+}
+
+export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteContentData> {
+  const row = await db.select().from(siteContent).where(eq(siteContent.id, "default")).get();
+  if (!row) {
+    return DEFAULT_SITE_CONTENT;
+  }
+
+  const mediaMap = await fetchMediaMap(db, [row.heroMediaId]);
+  return mapSiteContentRow(row, mediaMap);
+}
+
+async function querySettingsAndSiteContent(
+  db: AppDatabase,
+): Promise<{ settings: StorefrontSettingsData; site: StorefrontSiteContentData }> {
+  const [settingsRow, siteRow] = await Promise.all([
+    db.select().from(storeSettings).where(eq(storeSettings.id, "default")).get(),
+    db.select().from(siteContent).where(eq(siteContent.id, "default")).get(),
+  ]);
+
+  const mediaMap = await fetchMediaMap(db, [
+    settingsRow?.logoMediaId,
+    settingsRow?.faviconMediaId,
+    settingsRow?.ogMediaId,
+    siteRow?.heroMediaId,
+  ]);
+
+  return {
+    settings: mapStoreSettingsRow(settingsRow, mediaMap),
+    site: mapSiteContentRow(siteRow, mediaMap),
+  };
+}
+
 export async function queryVisibleCollections(
   db: AppDatabase,
 ): Promise<StorefrontCollectionSummary[]> {
   const rows = await db
-    .select()
+    .select({
+      id: collections.id,
+      slug: collections.slug,
+      nameEn: collections.nameEn,
+      nameAr: collections.nameAr,
+      descriptionEn: collections.descriptionEn,
+      descriptionAr: collections.descriptionAr,
+      sortOrder: collections.sortOrder,
+      coverMediaId: collections.coverMediaId,
+      bannerMediaId: collections.bannerMediaId,
+    })
     .from(collections)
     .where(and(eq(collections.isVisible, true), isNull(collections.archivedAt)))
     .orderBy(asc(collections.sortOrder))
@@ -411,46 +519,32 @@ export async function queryVisibleCollections(
     return [];
   }
 
-  const mediaIds = Array.from(
-    new Set(
-      rows.flatMap((row) => [row.coverMediaId, row.bannerMediaId]).filter((id): id is string => Boolean(id)),
-    ),
-  );
-
-  const mediaMap = new Map<string, StorefrontMediaItem>();
-  if (mediaIds.length > 0) {
-    const mediaRows = await db
-      .select()
-      .from(mediaAssets)
-      .where(inArray(mediaAssets.id, mediaIds))
-      .all();
-    for (const m of mediaRows) {
-      const item = toMediaItem(m);
-      if (item) {
-        mediaMap.set(m.id, item);
-      }
-    }
-  }
-
   const collectionIds = rows.map((row) => row.id);
-  const links = await db
-    .select({
-      collectionId: productCollections.collectionId,
-      productStatus: products.status,
-    })
-    .from(productCollections)
-    .innerJoin(products, eq(productCollections.productId, products.id))
-    .where(
-      and(
-        inArray(productCollections.collectionId, collectionIds),
-        eq(products.status, "published"),
-      ),
-    )
-    .all();
+  const [mediaMap, countRows] = await Promise.all([
+    fetchMediaMap(
+      db,
+      rows.flatMap((row) => [row.coverMediaId, row.bannerMediaId]),
+    ),
+    db
+      .select({
+        collectionId: productCollections.collectionId,
+        productCount: sql<number>`count(*)`,
+      })
+      .from(productCollections)
+      .innerJoin(products, eq(productCollections.productId, products.id))
+      .where(
+        and(
+          inArray(productCollections.collectionId, collectionIds),
+          eq(products.status, "published"),
+        ),
+      )
+      .groupBy(productCollections.collectionId)
+      .all(),
+  ]);
 
   const countMap = new Map<string, number>();
-  for (const link of links) {
-    countMap.set(link.collectionId, (countMap.get(link.collectionId) ?? 0) + 1);
+  for (const row of countRows) {
+    countMap.set(row.collectionId, Number(row.productCount) || 0);
   }
 
   return rows.map((row) => ({
@@ -469,7 +563,7 @@ export async function queryVisibleCollections(
 
 async function hydrateProductSummaries(
   db: AppDatabase,
-  productRows: Array<typeof products.$inferSelect>,
+  productRows: ProductSummaryRow[],
 ): Promise<StorefrontProductSummary[]> {
   if (productRows.length === 0) {
     return [];
@@ -477,9 +571,11 @@ async function hydrateProductSummaries(
 
   const productIds = productRows.map((p) => p.id);
 
-  const [variantRows, imageRows] = await Promise.all([
+  // Fetch active swatches and primary cover images in parallel; only query secondary rows
+  // for products that do not have an explicit `isPrimary = true` image.
+  const [variantRows, primaryImageRows] = await Promise.all([
     db
-      .select()
+      .select(VARIANT_SUMMARY_COLUMNS)
       .from(productVariants)
       .where(and(inArray(productVariants.productId, productIds), eq(productVariants.isActive, true)))
       .orderBy(asc(productVariants.sortOrder))
@@ -487,20 +583,16 @@ async function hydrateProductSummaries(
     db
       .select({
         productId: productImages.productId,
-        isPrimary: productImages.isPrimary,
-        sortOrder: productImages.sortOrder,
-        media: {
-          id: mediaAssets.id,
-          url: mediaAssets.url,
-          altEn: mediaAssets.altEn,
-          altAr: mediaAssets.altAr,
-          width: mediaAssets.width,
-          height: mediaAssets.height,
-        },
+        media: MEDIA_SUMMARY_COLUMNS,
       })
       .from(productImages)
       .innerJoin(mediaAssets, eq(productImages.mediaAssetId, mediaAssets.id))
-      .where(inArray(productImages.productId, productIds))
+      .where(
+        and(
+          inArray(productImages.productId, productIds),
+          eq(productImages.isPrimary, true),
+        ),
+      )
       .orderBy(asc(productImages.sortOrder))
       .all(),
   ]);
@@ -521,10 +613,29 @@ async function hydrateProductSummaries(
   }
 
   const coverByProduct = new Map<string, StorefrontMediaItem>();
-  for (const img of imageRows) {
-    const existing = coverByProduct.get(img.productId);
-    if (!existing || img.isPrimary) {
+  for (const img of primaryImageRows) {
+    if (!coverByProduct.has(img.productId)) {
       coverByProduct.set(img.productId, img.media);
+    }
+  }
+
+  const missingCoverIds = productIds.filter((id) => !coverByProduct.has(id));
+  if (missingCoverIds.length > 0) {
+    const fallbackRows = await db
+      .select({
+        productId: productImages.productId,
+        media: MEDIA_SUMMARY_COLUMNS,
+      })
+      .from(productImages)
+      .innerJoin(mediaAssets, eq(productImages.mediaAssetId, mediaAssets.id))
+      .where(inArray(productImages.productId, missingCoverIds))
+      .orderBy(asc(productImages.sortOrder))
+      .all();
+
+    for (const img of fallbackRows) {
+      if (!coverByProduct.has(img.productId)) {
+        coverByProduct.set(img.productId, img.media);
+      }
     }
   }
 
@@ -552,7 +663,7 @@ export async function queryPublishedProducts(
   db: AppDatabase,
 ): Promise<StorefrontProductSummary[]> {
   const rows = await db
-    .select()
+    .select(PRODUCT_SUMMARY_COLUMNS)
     .from(products)
     .where(eq(products.status, "published"))
     .orderBy(asc(products.sortOrder))
@@ -569,7 +680,17 @@ export async function queryCollectionDetailBySlug(
   products: StorefrontProductSummary[];
 } | null> {
   const col = await db
-    .select()
+    .select({
+      id: collections.id,
+      slug: collections.slug,
+      nameEn: collections.nameEn,
+      nameAr: collections.nameAr,
+      descriptionEn: collections.descriptionEn,
+      descriptionAr: collections.descriptionAr,
+      sortOrder: collections.sortOrder,
+      coverMediaId: collections.coverMediaId,
+      bannerMediaId: collections.bannerMediaId,
+    })
     .from(collections)
     .where(and(eq(collections.slug, slug), eq(collections.isVisible, true), isNull(collections.archivedAt)))
     .get();
@@ -578,16 +699,11 @@ export async function queryCollectionDetailBySlug(
     return null;
   }
 
-  const [coverRow, bannerRow, linkRows] = await Promise.all([
-    col.coverMediaId
-      ? db.select().from(mediaAssets).where(eq(mediaAssets.id, col.coverMediaId)).get()
-      : Promise.resolve(undefined),
-    col.bannerMediaId
-      ? db.select().from(mediaAssets).where(eq(mediaAssets.id, col.bannerMediaId)).get()
-      : Promise.resolve(undefined),
+  const [mediaMap, linkRows] = await Promise.all([
+    fetchMediaMap(db, [col.coverMediaId, col.bannerMediaId]),
     db
       .select({
-        product: products,
+        product: PRODUCT_SUMMARY_COLUMNS,
       })
       .from(productCollections)
       .innerJoin(products, eq(productCollections.productId, products.id))
@@ -610,8 +726,8 @@ export async function queryCollectionDetailBySlug(
       descriptionEn: col.descriptionEn,
       descriptionAr: col.descriptionAr,
       sortOrder: col.sortOrder,
-      coverImage: toMediaItem(coverRow),
-      bannerImage: toMediaItem(bannerRow),
+      coverImage: col.coverMediaId ? (mediaMap.get(col.coverMediaId) ?? null) : null,
+      bannerImage: col.bannerMediaId ? (mediaMap.get(col.bannerMediaId) ?? null) : null,
       productCount: hydratedProducts.length,
     },
     products: hydratedProducts,
@@ -635,9 +751,9 @@ export async function queryPublishedProductBySlug(
     return null;
   }
 
-  const [variantRows, imageRows, collectionLinks] = await Promise.all([
+  const [variantRows, imageRows, collectionLinks, relatedRows] = await Promise.all([
     db
-      .select()
+      .select(VARIANT_SUMMARY_COLUMNS)
       .from(productVariants)
       .where(and(eq(productVariants.productId, row.id), eq(productVariants.isActive, true)))
       .orderBy(asc(productVariants.sortOrder))
@@ -648,14 +764,7 @@ export async function queryPublishedProductBySlug(
         variantId: productImages.variantId,
         isPrimary: productImages.isPrimary,
         sortOrder: productImages.sortOrder,
-        media: {
-          id: mediaAssets.id,
-          url: mediaAssets.url,
-          altEn: mediaAssets.altEn,
-          altAr: mediaAssets.altAr,
-          width: mediaAssets.width,
-          height: mediaAssets.height,
-        },
+        media: MEDIA_SUMMARY_COLUMNS,
       })
       .from(productImages)
       .innerJoin(mediaAssets, eq(productImages.mediaAssetId, mediaAssets.id))
@@ -680,6 +789,13 @@ export async function queryPublishedProductBySlug(
       )
       .orderBy(asc(collections.sortOrder))
       .all(),
+    db
+      .select(PRODUCT_SUMMARY_COLUMNS)
+      .from(products)
+      .where(and(eq(products.status, "published"), ne(products.id, row.id)))
+      .orderBy(asc(products.sortOrder))
+      .limit(4)
+      .all(),
   ]);
 
   const sortedImages: StorefrontProductImageItem[] = [...imageRows].sort((a, b) => {
@@ -688,14 +804,6 @@ export async function queryPublishedProductBySlug(
     }
     return a.sortOrder - b.sortOrder;
   });
-
-  const relatedRows = await db
-    .select()
-    .from(products)
-    .where(and(eq(products.status, "published"), ne(products.id, row.id)))
-    .orderBy(asc(products.sortOrder))
-    .limit(4)
-    .all();
 
   const relatedProducts = await hydrateProductSummaries(db, relatedRows);
 
@@ -751,14 +859,19 @@ export async function queryHasVisibleCollections(
   return Boolean(row);
 }
 
-export const getStorefrontSettings = cache(async (): Promise<StorefrontSettingsData> => {
+const getSettingsAndSiteBundle = cache(async () => {
   const db = await getDb();
-  return queryStoreSettings(db);
+  return querySettingsAndSiteContent(db);
+});
+
+export const getStorefrontSettings = cache(async (): Promise<StorefrontSettingsData> => {
+  const { settings } = await getSettingsAndSiteBundle();
+  return settings;
 });
 
 export const getStorefrontSiteContent = cache(async (): Promise<StorefrontSiteContentData> => {
-  const db = await getDb();
-  return querySiteContent(db);
+  const { site } = await getSettingsAndSiteBundle();
+  return site;
 });
 
 export const getHasVisibleCollections = cache(async (): Promise<boolean> => {

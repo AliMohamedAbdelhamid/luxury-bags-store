@@ -9,6 +9,7 @@ import type {
   StorefrontSettingsData,
   StorefrontSiteContentData,
 } from "@/lib/storefront/queries";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import { sanitizeStorefrontMediaSrc } from "@/lib/storefront/url";
 import { Footer } from "./Footer";
 import { HeaderNav } from "./HeaderNav";
@@ -41,7 +42,17 @@ export function StorefrontShell({
     site.announcementEn,
     site.announcementAr,
   );
-  const logoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
+  const rawLogoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
+  const logoUrl = rawLogoUrl
+    ? buildStorefrontImageUrl(
+        {
+          url: rawLogoUrl,
+          width: settings.logo?.width ?? null,
+          height: settings.logo?.height ?? null,
+        },
+        "logo",
+      )
+    : null;
   const logoAlt =
     pickLocalized(locale, settings.logo?.altEn, settings.logo?.altAr) ||
     brandName;

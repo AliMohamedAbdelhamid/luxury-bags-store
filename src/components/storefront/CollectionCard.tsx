@@ -6,6 +6,7 @@ import {
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import type { StorefrontCollectionSummary } from "@/lib/storefront/queries";
 
 interface CollectionCardProps {
@@ -22,6 +23,9 @@ export function CollectionCard({ collection, locale }: CollectionCardProps) {
     collection.descriptionAr,
   );
   const image = collection.coverImage ?? collection.bannerImage;
+  const imageUrl = image
+    ? buildStorefrontImageUrl(image, "card")
+    : "/placeholders/bag-taupe.svg";
   const imageAlt =
     pickLocalized(locale, image?.altEn, image?.altAr) || name;
   const countLabel =
@@ -35,21 +39,13 @@ export function CollectionCard({ collection, locale }: CollectionCardProps) {
       className="collection-card"
     >
       <div className="collection-card-media">
-        {image ? (
-          <Image
-            src={image.url}
-            alt={imageAlt}
-            width={image.width ?? 800}
-            height={image.height ?? 1000}
-          />
-        ) : (
-          <Image
-            src="/placeholders/bag-taupe.svg"
-            alt={name}
-            width={800}
-            height={1000}
-          />
-        )}
+        <Image
+          src={imageUrl}
+          alt={imageAlt}
+          width={image?.width ?? 800}
+          height={image?.height ?? 1000}
+          sizes="(max-width: 520px) 100vw, (max-width: 820px) 50vw, 33vw"
+        />
       </div>
       <div className="collection-card-body">
         <h3 className="collection-card-title">{name}</h3>

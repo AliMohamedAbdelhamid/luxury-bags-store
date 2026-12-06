@@ -10,6 +10,7 @@ import {
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
+import { buildStorefrontImageUrl } from "@/lib/storefront/media-url";
 import {
   getCollectionDetailBySlugCached,
   getStorefrontSettings,
@@ -84,13 +85,14 @@ export async function CollectionDetailView({
               }}
             >
               <Image
-                src={heroImage.url}
+                src={buildStorefrontImageUrl(heroImage, "banner")}
                 alt={
                   pickLocalized(locale, heroImage.altEn, heroImage.altAr) ||
                   title
                 }
                 width={heroImage.width ?? 1200}
                 height={heroImage.height ?? 600}
+                sizes="(max-width: 1280px) 100vw, 1200px"
                 style={{ width: "100%", height: "340px", objectFit: "cover" }}
               />
             </div>
