@@ -199,6 +199,8 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     );
     expect(defaultGet.status).toBe(200);
     expect(defaultGet.headers.get("cache-control")).toBe("no-store");
+    expect(defaultGet.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
+    expect(defaultGet.headers.get("x-content-type-options")).toBe("nosniff");
     const defaultBody = (await defaultGet.json()) as {
       storeSettings: { brandNameEn: string; currency: string; defaultLanguage: string };
       siteContent: { showBestSellers: boolean };
@@ -206,6 +208,128 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     expect(defaultBody.storeSettings.currency).toBe("EGP");
     expect(defaultBody.storeSettings.defaultLanguage).toBe("en");
     expect(defaultBody.siteContent.showBestSellers).toBe(true);
+
+    // 3b. Enforce strict same-origin CSRF validation on state-changing admin requests
+    const missingOriginPut = await putSettings(
+      new Request(`${TEST_BASE_URL}/api/admin/settings`, {
+        method: "PUT",
+        headers: { cookie: adminCookie, "content-type": "application/json" },
+        body: JSON.stringify({ storeSettings: { brandNameEn: "No Origin" } }),
+      }),
+    );
+    expect(missingOriginPut.status).toBe(403);
+
+    const nullOriginPut = await putSettings(
+      new Request(`${TEST_BASE_URL}/api/admin/settings`, {
+        method: "PUT",
+        headers: {
+          cookie: adminCookie,
+          origin: "null",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ storeSettings: { brandNameEn: "Null Origin" } }),
+      }),
+    );
+    expect(nullOriginPut.status).toBe(403);
+
+    const crossOriginPut = await putSettings(
+      new Request(`${TEST_BASE_URL}/api/admin/settings`, {
+        method: "PUT",
+        headers: {
+          cookie: adminCookie,
+          origin: "https://evil.attacker.example",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ storeSettings: { brandNameEn: "Evil Origin" } }),
+      }),
+    );
+    expect(crossOriginPut.status).toBe(403);
+
+    const malformedOriginUpload = await postUpload(
+      new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
+        method: "POST",
+        headers: { cookie: adminCookie, origin: "not a valid origin" },
+      }),
+    );
+    expect(malformedOriginUpload.status).toBe(403);
+
+    // 3c. Reject malformed, oversized, missing Content-Length streamed, and understated Content-Length uploads
+    const malformedLengthRes = await postUpload(
+      new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
+        method: "POST",
+        headers: {
+          cookie: adminCookie,
+          origin: TEST_BASE_URL,
+          "content-type": "multipart/form-data; boundary=----auditboundary",
+          "content-length": "not-a-number",
+        },
+        body: "abc",
+      }),
+    );
+    expect(malformedLengthRes.status).toBe(400);
+
+    const unbufferedHugeReq = new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
+      method: "POST",
+      headers: {
+        cookie: adminCookie,
+        origin: TEST_BASE_URL,
+        "content-type": "multipart/form-data; boundary=----auditboundary",
+        "content-length": String(ADMIN_MAX_UPLOAD_BYTES + 1024 * 1024),
+      },
+      body: "would-fail-if-parsed-as-multipart",
+    });
+    const formDataSpy = vi.spyOn(unbufferedHugeReq, "formData");
+    const earlyContentLengthRes = await postUpload(unbufferedHugeReq);
+    expect(earlyContentLengthRes.status).toBe(413);
+    expect(formDataSpy).not.toHaveBeenCalled();
+
+    const makeOversizedMultipartStream = (counter: { chunksEmitted: number }) => {
+      const chunkSize = 1024 * 1024; // 1 MB chunks
+      const totalChunksToEmit = 25; // Would emit 25 MB if not halted at 20 MB + 64 KB
+      let sent = 0;
+      return new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent >= totalChunksToEmit) {
+            controller.close();
+            return;
+          }
+          counter.chunksEmitted += 1;
+          sent += 1;
+          controller.enqueue(new Uint8Array(chunkSize));
+        },
+      });
+    };
+
+    const missingLengthCounter = { chunksEmitted: 0 };
+    const missingLengthOversizedReq = new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
+      method: "POST",
+      headers: {
+        cookie: adminCookie,
+        origin: TEST_BASE_URL,
+        "content-type": "multipart/form-data; boundary=----auditboundary",
+      },
+      body: makeOversizedMultipartStream(missingLengthCounter),
+      duplex: "half",
+    } as RequestInit);
+    const missingLengthOversizedRes = await postUpload(missingLengthOversizedReq);
+    expect(missingLengthOversizedRes.status).toBe(413);
+    expect(missingLengthCounter.chunksEmitted).toBeLessThan(25);
+
+    const understatedCounter = { chunksEmitted: 0 };
+    const understatedLengthReq = new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
+      method: "POST",
+      headers: {
+        cookie: adminCookie,
+        origin: TEST_BASE_URL,
+        "content-type": "multipart/form-data; boundary=----auditboundary",
+        "content-length": "128",
+      },
+      body: makeOversizedMultipartStream(understatedCounter),
+      duplex: "half",
+    } as RequestInit);
+    const understatedLengthRes = await postUpload(understatedLengthReq);
+    expect(understatedLengthRes.status).toBe(413);
+    expect(understatedCounter.chunksEmitted).toBeLessThan(25);
 
     // 4. Mock ImageKit upstream fetch for branding upload & cleanup tests
     const uploadedFormFolders: string[] = [];
@@ -242,7 +366,7 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const badFolderRes = await postUpload(
       new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
         method: "POST",
-        headers: { cookie: adminCookie },
+        headers: { cookie: adminCookie, origin: TEST_BASE_URL },
         body: badFolderForm,
       }),
     );
@@ -257,7 +381,7 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const oversizedRes = await postUpload(
       new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
         method: "POST",
-        headers: { cookie: adminCookie },
+        headers: { cookie: adminCookie, origin: TEST_BASE_URL },
         body: oversizedForm,
       }),
     );
@@ -271,7 +395,7 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const brandingRes = await postUpload(
       new Request(`${TEST_BASE_URL}/api/admin/media/upload`, {
         method: "POST",
-        headers: { cookie: adminCookie },
+        headers: { cookie: adminCookie, origin: TEST_BASE_URL },
         body: brandingForm,
       }),
     );
@@ -286,7 +410,11 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const badJsonRes = await putSettings(
       new Request(`${TEST_BASE_URL}/api/admin/settings`, {
         method: "PUT",
-        headers: { cookie: adminCookie, "content-type": "application/json" },
+        headers: {
+          cookie: adminCookie,
+          origin: TEST_BASE_URL,
+          "content-type": "application/json",
+        },
         body: "{bad-json",
       }),
     );
@@ -295,7 +423,11 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const badMediaRes = await putSettings(
       new Request(`${TEST_BASE_URL}/api/admin/settings`, {
         method: "PUT",
-        headers: { cookie: adminCookie, "content-type": "application/json" },
+        headers: {
+          cookie: adminCookie,
+          origin: TEST_BASE_URL,
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           storeSettings: {
             brandNameEn: "Valid Name",
@@ -310,7 +442,11 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const saveRes = await putSettings(
       new Request(`${TEST_BASE_URL}/api/admin/settings`, {
         method: "PUT",
-        headers: { cookie: adminCookie, "content-type": "application/json" },
+        headers: {
+          cookie: adminCookie,
+          origin: TEST_BASE_URL,
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           storeSettings: {
             brandNameEn: "Maison Noir",
@@ -355,7 +491,11 @@ describe("M4.5 admin settings & branding upload API route integration", () => {
     const partialRes = await putSettings(
       new Request(`${TEST_BASE_URL}/api/admin/settings`, {
         method: "PUT",
-        headers: { cookie: adminCookie, "content-type": "application/json" },
+        headers: {
+          cookie: adminCookie,
+          origin: TEST_BASE_URL,
+          "content-type": "application/json",
+        },
         body: JSON.stringify({
           storeSettings: {
             currency: "USD",

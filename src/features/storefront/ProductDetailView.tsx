@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -12,7 +11,10 @@ import {
   getPublishedProductBySlugCached,
   getStorefrontSettings,
 } from "@/lib/storefront/queries";
-import { generateProductSeoMetadata } from "@/lib/storefront/seo";
+import {
+  generateProductSeoMetadata,
+  resolveStorefrontOrigin,
+} from "@/lib/storefront/seo";
 
 export async function generateProductDetailMetadata(
   locale: Locale,
@@ -29,21 +31,19 @@ export async function ProductDetailView({
   slug: string;
 }) {
   const dict = getDictionary(locale);
-  const [settings, detail, headerStore] = await Promise.all([
+  const [settings, detail, trustedOrigin] = await Promise.all([
     getStorefrontSettings(),
     getPublishedProductBySlugCached(slug),
-    headers(),
+    resolveStorefrontOrigin(),
   ]);
 
   if (!detail) {
     notFound();
   }
 
-  const host = headerStore.get("x-forwarded-host") || headerStore.get("host");
-  const proto = headerStore.get("x-forwarded-proto") || "https";
   const relativePath = localizePath(`/products/${detail.product.slug}`, locale);
-  const productAbsoluteUrl = host
-    ? `${proto}://${host}${relativePath}`
+  const productAbsoluteUrl = trustedOrigin
+    ? `${trustedOrigin}${relativePath}`
     : relativePath;
 
   return (

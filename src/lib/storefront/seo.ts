@@ -2,6 +2,11 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import {
+  resolveTrustedSiteOrigin,
+  type OriginEnvInput,
+} from "@/lib/security/origin";
 import { getDictionary, localizePath, pickLocalized, type Locale } from "./i18n";
 import {
   getCollectionDetailBySlugCached,
@@ -32,48 +37,26 @@ function pickActiveLocaleText(
   return value?.trim() || "";
 }
 
-function normalizeOrigin(raw: string | null | undefined): string | null {
-  if (!raw) {
-    return null;
-  }
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-    return parsed.origin;
-  } catch {
-    return null;
-  }
-}
-
 export async function resolveStorefrontOrigin(): Promise<string | null> {
+  let runtimeEnv: OriginEnvInput | undefined;
   try {
-    const headerStore = await headers();
-    const host =
-      headerStore.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-      headerStore.get("host")?.trim();
-    if (host) {
-      const rawProto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim();
-      const isLocal =
-        host.startsWith("127.0.0.1") ||
-        host.startsWith("localhost") ||
-        host.startsWith("[::1]");
-      const proto = rawProto === "http" || rawProto === "https" ? rawProto : isLocal ? "http" : "https";
-      const fromHeaders = normalizeOrigin(`${proto}://${host}`);
-      if (fromHeaders) {
-        return fromHeaders;
-      }
-    }
+    const { env } = await getCloudflareContext({ async: true });
+    runtimeEnv = env as OriginEnvInput;
+  } catch {
+    // Outside Cloudflare Worker context (e.g. unit tests)
+  }
+
+  let headerStore: Headers | null = null;
+  try {
+    headerStore = await headers();
   } catch {
     // Outside Next.js request context (e.g. unit tests)
   }
 
-  return (
-    normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) ||
-    normalizeOrigin(process.env.BETTER_AUTH_URL) ||
-    null
-  );
+  return resolveTrustedSiteOrigin({
+    env: runtimeEnv,
+    requestHeaders: headerStore,
+  });
 }
 
 function buildSharedMetadataEnvelope(input: {
