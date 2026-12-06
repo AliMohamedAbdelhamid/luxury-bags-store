@@ -3,38 +3,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
-import { getDb } from "@/db";
 import {
   getDictionary,
   localizePath,
-  pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
 import {
-  queryPublishedProductBySlug,
-  queryStoreSettings,
+  getPublishedProductBySlugCached,
+  getStorefrontSettings,
 } from "@/lib/storefront/queries";
+import { generateProductSeoMetadata } from "@/lib/storefront/seo";
 
 export async function generateProductDetailMetadata(
   locale: Locale,
   slug: string,
 ) {
-  const db = await getDb();
-  const detail = await queryPublishedProductBySlug(db, slug);
-  if (!detail) {
-    return {};
-  }
-  const title = pickLocalized(
-    locale,
-    detail.product.nameEn,
-    detail.product.nameAr,
-  );
-  const description = pickLocalized(
-    locale,
-    detail.product.descriptionEn,
-    detail.product.descriptionAr,
-  );
-  return { title, description: description || undefined };
+  return generateProductSeoMetadata(locale, slug);
 }
 
 export async function ProductDetailView({
@@ -45,10 +29,9 @@ export async function ProductDetailView({
   slug: string;
 }) {
   const dict = getDictionary(locale);
-  const db = await getDb();
   const [settings, detail, headerStore] = await Promise.all([
-    queryStoreSettings(db),
-    queryPublishedProductBySlug(db, slug),
+    getStorefrontSettings(),
+    getPublishedProductBySlugCached(slug),
     headers(),
   ]);
 

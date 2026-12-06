@@ -14,6 +14,46 @@ export const MAX_IMAGE_SIZE_BYTES = 25 * 1024 * 1024;
 export const ADMIN_MAX_UPLOAD_MB = 20;
 export const ADMIN_MAX_UPLOAD_BYTES = ADMIN_MAX_UPLOAD_MB * 1024 * 1024;
 
+export const ADMIN_MEDIA_UPLOAD_FOLDERS = [
+  "products",
+  "collections",
+  "library",
+  "branding",
+] as const;
+
+export type AdminMediaUploadFolder = (typeof ADMIN_MEDIA_UPLOAD_FOLDERS)[number];
+
+/**
+ * Validates and normalizes the target upload subfolder within ImageKit.
+ * Empty/omitted values default to "products"; unrecognized values fail validation cleanly.
+ */
+export function normalizeAdminMediaUploadFolder(
+  rawFolder: unknown,
+): AdminMediaUploadFolder {
+  if (rawFolder === undefined || rawFolder === null) {
+    return "products";
+  }
+  if (typeof rawFolder !== "string") {
+    throw new MediaStorageError(
+      "VALIDATION_ERROR",
+      "Upload folder must be a string.",
+      400,
+    );
+  }
+  const normalized = rawFolder.trim().toLowerCase();
+  if (!normalized) {
+    return "products";
+  }
+  if ((ADMIN_MEDIA_UPLOAD_FOLDERS as readonly string[]).includes(normalized)) {
+    return normalized as AdminMediaUploadFolder;
+  }
+  throw new MediaStorageError(
+    "VALIDATION_ERROR",
+    `Unsupported upload folder "${rawFolder}". Allowed: ${ADMIN_MEDIA_UPLOAD_FOLDERS.join(", ")}.`,
+    400,
+  );
+}
+
 export interface UploadImageInput {
   file: Blob | Uint8Array;
   fileName: string;

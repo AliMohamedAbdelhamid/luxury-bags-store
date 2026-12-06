@@ -19,6 +19,8 @@ import {
 import {
   ADMIN_MAX_UPLOAD_BYTES,
   MediaStorageError,
+  normalizeAdminMediaUploadFolder,
+  type AdminMediaUploadFolder,
   type AllowedImageMimeType,
   type MediaStorageProvider,
   validateImageInput,
@@ -44,6 +46,8 @@ export type MediaReferenceLocation =
   | "collection_cover"
   | "collection_banner"
   | "store_logo"
+  | "store_favicon"
+  | "store_og_image"
   | "homepage_hero"
   | "instagram_gallery";
 
@@ -61,6 +65,8 @@ export interface MediaReferenceSummary {
     collectionCovers: number;
     collectionBanners: number;
     storeLogo: number;
+    storeFavicon: number;
+    storeOgImage: number;
     homepageHero: number;
     instagramGallery: number;
   };
@@ -309,6 +315,25 @@ export async function createServerMediaStorage(options?: {
   });
 }
 
+/**
+ * Returns configured server media storage if credentials are present, or `null` when
+ * cleanup should degrade gracefully without blocking non-media D1 saves.
+ */
+export async function createOptionalServerMediaStorage(): Promise<MediaStorageProvider | null> {
+  try {
+    return await createServerMediaStorage();
+  } catch {
+    return null;
+  }
+}
+
+const FOLDER_TAGS: Record<AdminMediaUploadFolder, string> = {
+  products: "product",
+  collections: "collection",
+  library: "library",
+  branding: "branding",
+};
+
 export async function uploadProductMediaAsset(
   db: AppDatabase,
   storage: MediaStorageProvider,
@@ -351,13 +376,14 @@ export async function uploadProductMediaAsset(
     );
   }
 
+  const targetFolder = normalizeAdminMediaUploadFolder(input.folder);
   const stored = await storage.uploadImage({
     file: payload,
     fileName: input.fileName,
     mimeType: normalizedMimeType,
     sizeBytes: declaredSize,
-    folder: input.folder ?? "products",
-    tags: [input.folder === "collections" ? "collection" : input.folder === "library" ? "library" : "product"],
+    folder: targetFolder,
+    tags: [FOLDER_TAGS[targetFolder]],
   });
 
   const altEn = input.altEn?.trim() || null;
@@ -418,6 +444,8 @@ interface AllReferenceSnapshot {
     id: string;
     brandNameEn: string;
     logoMediaId: string | null;
+    faviconMediaId: string | null;
+    ogMediaId: string | null;
   }>;
   siteRows: Array<{
     id: string;
@@ -457,6 +485,8 @@ async function loadReferenceSnapshot(
           id: storeSettings.id,
           brandNameEn: storeSettings.brandNameEn,
           logoMediaId: storeSettings.logoMediaId,
+          faviconMediaId: storeSettings.faviconMediaId,
+          ogMediaId: storeSettings.ogMediaId,
         })
         .from(storeSettings)
         .all(),
@@ -488,6 +518,8 @@ function buildReferenceSummaryFromSnapshot(
     collectionCovers: 0,
     collectionBanners: 0,
     storeLogo: 0,
+    storeFavicon: 0,
+    storeOgImage: 0,
     homepageHero: 0,
     instagramGallery: 0,
   };
@@ -532,6 +564,22 @@ function buildReferenceSummaryFromSnapshot(
         location: "store_logo",
         label: `Store Settings (${setting.brandNameEn})`,
         detail: "Store Brand Logo",
+      });
+    }
+    if (setting.faviconMediaId === asset.id) {
+      byLocation.storeFavicon += 1;
+      items.push({
+        location: "store_favicon",
+        label: `Store Settings (${setting.brandNameEn})`,
+        detail: "Store Favicon Icon",
+      });
+    }
+    if (setting.ogMediaId === asset.id) {
+      byLocation.storeOgImage += 1;
+      items.push({
+        location: "store_og_image",
+        label: `Store Settings (${setting.brandNameEn})`,
+        detail: "Default Social Share (OG) Image",
       });
     }
   }

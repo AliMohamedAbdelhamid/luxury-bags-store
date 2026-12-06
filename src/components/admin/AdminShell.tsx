@@ -43,8 +43,7 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     id: "settings",
     label: "Settings",
     href: "/admin/settings",
-    enabled: false,
-    plannedPhase: "M4.5",
+    enabled: true,
   },
 ];
 

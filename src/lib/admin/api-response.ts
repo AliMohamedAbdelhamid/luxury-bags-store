@@ -7,6 +7,7 @@ import { MediaStorageError } from "@/lib/media/storage";
 import { AdminCollectionServiceError } from "./collections";
 import { AdminInventoryServiceError } from "./inventory";
 import { AdminProductServiceError } from "./products";
+import { AdminSettingsServiceError } from "./settings";
 
 export function adminJson(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data, {
@@ -30,27 +31,12 @@ export function handleAdminApiError(error: unknown): NextResponse {
       503,
     );
   }
-  if (error instanceof AdminProductServiceError) {
-    return adminJson(
-      {
-        error: error.message,
-        code: error.code,
-        fieldErrors: error.fieldErrors,
-      },
-      error.statusCode,
-    );
-  }
-  if (error instanceof AdminCollectionServiceError) {
-    return adminJson(
-      {
-        error: error.message,
-        code: error.code,
-        fieldErrors: error.fieldErrors,
-      },
-      error.statusCode,
-    );
-  }
-  if (error instanceof AdminInventoryServiceError) {
+  if (
+    error instanceof AdminProductServiceError ||
+    error instanceof AdminCollectionServiceError ||
+    error instanceof AdminInventoryServiceError ||
+    error instanceof AdminSettingsServiceError
+  ) {
     return adminJson(
       {
         error: error.message,

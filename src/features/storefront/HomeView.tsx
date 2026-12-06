@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { CollectionCard } from "@/components/storefront/CollectionCard";
 import { ProductCard } from "@/components/storefront/ProductCard";
-import { getDb } from "@/db";
 import { formatCategoryLabel } from "@/lib/storefront/format";
 import {
   getDictionary,
@@ -12,12 +11,17 @@ import {
 } from "@/lib/storefront/i18n";
 import {
   getHomePageData,
-  queryStoreSettings,
   type StorefrontCollectionSummary,
   type StorefrontProductSummary,
   type StorefrontSettingsData,
   type StorefrontSiteContentData,
 } from "@/lib/storefront/queries";
+import { generateStaticPageMetadata } from "@/lib/storefront/seo";
+import {
+  resolveHeroCtaTarget,
+  sanitizeExternalHttpUrl,
+  sanitizeStorefrontMediaSrc,
+} from "@/lib/storefront/url";
 
 export interface HomeViewContentProps {
   locale: Locale;
@@ -41,12 +45,14 @@ export function HomeViewContent({
     pickLocalized(locale, settings.brandNameEn, settings.brandNameAr);
   const heroDescription =
     pickLocalized(locale, site.heroDescriptionEn, site.heroDescriptionAr) ||
+    pickLocalized(locale, settings.brandDescriptionEn, settings.brandDescriptionAr) ||
     dict.products.subtitle;
   const heroCtaText =
     pickLocalized(locale, site.heroCtaTextEn, site.heroCtaTextAr) ||
     dict.common.viewAllProducts;
-  const heroCtaHref = localizePath(site.heroCtaHref || "/products", locale);
-  const heroImageUrl = site.heroImage?.url ?? "/placeholders/hero-editorial.svg";
+  const heroCtaTarget = resolveHeroCtaTarget(site.heroCtaHref, locale);
+  const heroImageUrl =
+    sanitizeStorefrontMediaSrc(site.heroImage?.url) ?? "/placeholders/hero-editorial.svg";
   const heroImageAlt =
     pickLocalized(locale, site.heroImage?.altEn, site.heroImage?.altAr) ||
     heroTitle;
@@ -80,6 +86,7 @@ export function HomeViewContent({
     dict.about.fallbackTitle;
   const brandStoryBody =
     pickLocalized(locale, site.brandStoryBodyEn, site.brandStoryBodyAr) ||
+    pickLocalized(locale, settings.brandDescriptionEn, settings.brandDescriptionAr) ||
     dict.about.fallbackBody;
   const craftsmanshipTitle =
     pickLocalized(
@@ -91,6 +98,11 @@ export function HomeViewContent({
     pickLocalized(locale, site.craftsmanshipBodyEn, site.craftsmanshipBodyAr) ||
     dict.about.fallbackBody;
 
+  const safeInstagramUrl = sanitizeExternalHttpUrl(settings.instagramUrl);
+  const safeGalleryUrls = site.instagramGalleryUrls
+    .map((url) => sanitizeStorefrontMediaSrc(url))
+    .filter((url): url is string => Boolean(url));
+
   return (
     <>
       <section className="hero-section">
@@ -100,9 +112,20 @@ export function HomeViewContent({
             <h1 className="hero-title">{heroTitle}</h1>
             <p className="hero-description">{heroDescription}</p>
             <div className="hero-actions">
-              <Link href={heroCtaHref} className="button button-primary">
-                {heroCtaText}
-              </Link>
+              {heroCtaTarget.isExternal ? (
+                <a
+                  href={heroCtaTarget.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button button-primary"
+                >
+                  {heroCtaText}
+                </a>
+              ) : (
+                <Link href={heroCtaTarget.href} className="button button-primary">
+                  {heroCtaText}
+                </Link>
+              )}
               {featuredCollections.length > 0 ? (
                 <Link
                   href={localizePath("/collections", locale)}
@@ -126,7 +149,7 @@ export function HomeViewContent({
         </div>
       </section>
 
-      {featuredCollections.length > 0 ? (
+      {site.showFeaturedCollections && featuredCollections.length > 0 ? (
         <section className="section">
           <div className="container">
             <div className="section-header">
@@ -157,7 +180,7 @@ export function HomeViewContent({
         </section>
       ) : null}
 
-      {categoryEntries.length > 0 ? (
+      {site.showCategories && categoryEntries.length > 0 ? (
         <section className="section section-surface">
           <div className="container">
             <div className="section-header">
@@ -192,147 +215,162 @@ export function HomeViewContent({
         </section>
       ) : null}
 
-      <section className="section">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <p className="eyebrow">{dict.home.bestSellersEyebrow}</p>
-              <h2 className="section-title">{dict.home.bestSellersTitle}</h2>
-            </div>
-            <Link
-              href={localizePath("/products", locale)}
-              className="button button-outline"
-            >
-              {dict.common.viewAllProducts}
-            </Link>
-          </div>
-
-          {bestSellersList.length > 0 ? (
-            <div className="grid-products">
-              {bestSellersList.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  currency={settings.currency}
-                  locale={locale}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="notice-box">{dict.home.emptyCatalogNotice}</div>
-          )}
-        </div>
-      </section>
-
-      <section className="section section-surface">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <p className="eyebrow">{dict.home.newArrivalsEyebrow}</p>
-              <h2 className="section-title">{dict.home.newArrivalsTitle}</h2>
-            </div>
-            <Link
-              href={localizePath("/products?sort=newest", locale)}
-              className="button button-outline"
-            >
-              {dict.common.viewAllProducts}
-            </Link>
-          </div>
-
-          {newArrivalsList.length > 0 ? (
-            <div className="grid-products">
-              {newArrivalsList.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  currency={settings.currency}
-                  locale={locale}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="notice-box">{dict.home.emptyCatalogNotice}</div>
-          )}
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container editorial-split">
-          <article className="editorial-panel">
-            <div>
-              <p className="eyebrow">{dict.home.brandStoryEyebrow}</p>
-              <h2 className="section-title" style={{ marginBottom: "1rem" }}>
-                {brandStoryTitle}
-              </h2>
-              <p className="lead-copy">{brandStoryBody}</p>
-            </div>
-            <div>
+      {site.showBestSellers ? (
+        <section className="section">
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <p className="eyebrow">{dict.home.bestSellersEyebrow}</p>
+                <h2 className="section-title">{dict.home.bestSellersTitle}</h2>
+              </div>
               <Link
-                href={localizePath("/about", locale)}
+                href={localizePath("/products", locale)}
                 className="button button-outline"
               >
-                {dict.nav.about}
+                {dict.common.viewAllProducts}
               </Link>
             </div>
-          </article>
 
-          <article className="editorial-panel editorial-panel-dark">
-            <div>
-              <p className="eyebrow">{dict.home.craftsmanshipEyebrow}</p>
-              <h2 className="section-title" style={{ marginBottom: "1rem" }}>
-                {craftsmanshipTitle}
-              </h2>
-              <p className="lead-copy">{craftsmanshipBody}</p>
-            </div>
-            <div>
+            {bestSellersList.length > 0 ? (
+              <div className="grid-products">
+                {bestSellersList.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    currency={settings.currency}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="notice-box">{dict.home.emptyCatalogNotice}</div>
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {site.showNewArrivals ? (
+        <section className="section section-surface">
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <p className="eyebrow">{dict.home.newArrivalsEyebrow}</p>
+                <h2 className="section-title">{dict.home.newArrivalsTitle}</h2>
+              </div>
               <Link
-                href={localizePath("/contact", locale)}
-                className="button button-burgundy"
-              >
-                {dict.nav.contact}
-              </Link>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="section section-surface">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <p className="eyebrow">{dict.home.instagramEyebrow}</p>
-              <h2 className="section-title">{dict.home.instagramTitle}</h2>
-            </div>
-            {settings.instagramUrl ? (
-              <a
-                href={settings.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={localizePath("/products?sort=newest", locale)}
                 className="button button-outline"
               >
-                {dict.contact.instagramAction}
-              </a>
+                {dict.common.viewAllProducts}
+              </Link>
+            </div>
+
+            {newArrivalsList.length > 0 ? (
+              <div className="grid-products">
+                {newArrivalsList.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    currency={settings.currency}
+                    locale={locale}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="notice-box">{dict.home.emptyCatalogNotice}</div>
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {site.showBrandStory || site.showCraftsmanship ? (
+        <section className="section">
+          <div
+            className="container editorial-split"
+            data-single={!(site.showBrandStory && site.showCraftsmanship)}
+          >
+            {site.showBrandStory ? (
+              <article className="editorial-panel">
+                <div>
+                  <p className="eyebrow">{dict.home.brandStoryEyebrow}</p>
+                  <h2 className="section-title" style={{ marginBottom: "1rem" }}>
+                    {brandStoryTitle}
+                  </h2>
+                  <p className="lead-copy">{brandStoryBody}</p>
+                </div>
+                <div>
+                  <Link
+                    href={localizePath("/about", locale)}
+                    className="button button-outline"
+                  >
+                    {dict.nav.about}
+                  </Link>
+                </div>
+              </article>
+            ) : null}
+
+            {site.showCraftsmanship ? (
+              <article className="editorial-panel editorial-panel-dark">
+                <div>
+                  <p className="eyebrow">{dict.home.craftsmanshipEyebrow}</p>
+                  <h2 className="section-title" style={{ marginBottom: "1rem" }}>
+                    {craftsmanshipTitle}
+                  </h2>
+                  <p className="lead-copy">{craftsmanshipBody}</p>
+                </div>
+                <div>
+                  <Link
+                    href={localizePath("/contact", locale)}
+                    className="button button-burgundy"
+                  >
+                    {dict.nav.contact}
+                  </Link>
+                </div>
+              </article>
             ) : null}
           </div>
+        </section>
+      ) : null}
 
-          {site.instagramGalleryUrls.length > 0 ? (
-            <div className="instagram-grid">
-              {site.instagramGalleryUrls.slice(0, 4).map((url, idx) => (
-                <div key={`${url}-${idx}`} className="instagram-tile">
-                  <Image
-                    src={url}
-                    alt={`${dict.home.instagramTitle} ${idx + 1}`}
-                    width={600}
-                    height={600}
-                  />
-                </div>
-              ))}
+      {site.showInstagramGallery ? (
+        <section className="section section-surface">
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <p className="eyebrow">{dict.home.instagramEyebrow}</p>
+                <h2 className="section-title">{dict.home.instagramTitle}</h2>
+              </div>
+              {safeInstagramUrl ? (
+                <a
+                  href={safeInstagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button button-outline"
+                >
+                  {dict.contact.instagramAction}
+                </a>
+              ) : null}
             </div>
-          ) : (
-            <div className="notice-box">{dict.home.instagramFallbackText}</div>
-          )}
-        </div>
-      </section>
+
+            {safeGalleryUrls.length > 0 ? (
+              <div className="instagram-grid">
+                {safeGalleryUrls.slice(0, 4).map((url, idx) => (
+                  <div key={`${url}-${idx}`} className="instagram-tile">
+                    <Image
+                      src={url}
+                      alt={`${dict.home.instagramTitle} ${idx + 1}`}
+                      width={600}
+                      height={600}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="notice-box">{dict.home.instagramFallbackText}</div>
+            )}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }
@@ -351,16 +389,5 @@ export async function HomeView({ locale }: { locale: Locale }) {
 }
 
 export async function generateHomeMetadata(locale: Locale) {
-  const db = await getDb();
-  const settings = await queryStoreSettings(db);
-  const brandName = pickLocalized(
-    locale,
-    settings.brandNameEn,
-    settings.brandNameAr,
-  );
-  const dict = getDictionary(locale);
-  return {
-    title: `${brandName} — ${dict.nav.home}`,
-    description: dict.footer.editorialNote,
-  };
+  return generateStaticPageMetadata("home", locale);
 }

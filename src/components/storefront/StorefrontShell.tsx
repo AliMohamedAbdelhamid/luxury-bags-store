@@ -9,6 +9,7 @@ import type {
   StorefrontSettingsData,
   StorefrontSiteContentData,
 } from "@/lib/storefront/queries";
+import { sanitizeStorefrontMediaSrc } from "@/lib/storefront/url";
 import { Footer } from "./Footer";
 import { HeaderNav } from "./HeaderNav";
 import { LocaleDocumentSync } from "./LocaleDocumentSync";
@@ -40,6 +41,7 @@ export function StorefrontShell({
     site.announcementEn,
     site.announcementAr,
   );
+  const logoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
   const logoAlt =
     pickLocalized(locale, settings.logo?.altEn, settings.logo?.altAr) ||
     brandName;
@@ -61,14 +63,14 @@ export function StorefrontShell({
         {dict.skipToContent}
       </a>
 
-      {announcement ? (
+      {site.showAnnouncement && announcement ? (
         <div className="announcement-bar">{announcement}</div>
       ) : null}
 
       <HeaderNav
         locale={locale}
         brandName={brandName}
-        logoUrl={settings.logo?.url ?? null}
+        logoUrl={logoUrl}
         logoAlt={logoAlt}
         hasCollections={hasCollections}
         dict={dict}

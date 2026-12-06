@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { ProductsView } from "@/features/storefront/ProductsView";
-import { getDictionary } from "@/lib/storefront/i18n";
+import { generateStaticPageMetadata } from "@/lib/storefront/seo";
 
-export function generateMetadata(): Metadata {
-  const dict = getDictionary("ar");
-  return {
-    title: dict.products.title,
-    description: dict.products.subtitle,
-  };
+export async function generateMetadata(): Promise<Metadata> {
+  return generateStaticPageMetadata("products", "ar");
 }
 
 export default async function ArabicProductsPage({

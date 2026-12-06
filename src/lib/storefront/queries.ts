@@ -94,12 +94,22 @@ export interface StorefrontCollectionSummary {
 export interface StorefrontSettingsData {
   brandNameEn: string;
   brandNameAr: string;
+  brandDescriptionEn: string | null;
+  brandDescriptionAr: string | null;
   logo: StorefrontMediaItem | null;
+  favicon: StorefrontMediaItem | null;
+  ogImage: StorefrontMediaItem | null;
   whatsappNumber: string | null;
   instagramUrl: string | null;
+  tiktokUrl: string | null;
+  facebookUrl: string | null;
   contactEmail: string | null;
   contactLocationEn: string | null;
   contactLocationAr: string | null;
+  seoTitleEn: string | null;
+  seoTitleAr: string | null;
+  seoDescriptionEn: string | null;
+  seoDescriptionAr: string | null;
   currency: string;
   defaultLanguage: SupportedLanguage;
   supportedLanguages: SupportedLanguage[];
@@ -108,6 +118,7 @@ export interface StorefrontSettingsData {
 export interface StorefrontSiteContentData {
   announcementEn: string | null;
   announcementAr: string | null;
+  showAnnouncement: boolean;
   heroTitleEn: string | null;
   heroTitleAr: string | null;
   heroDescriptionEn: string | null;
@@ -116,6 +127,13 @@ export interface StorefrontSiteContentData {
   heroCtaTextAr: string | null;
   heroCtaHref: string | null;
   heroImage: StorefrontMediaItem | null;
+  showFeaturedCollections: boolean;
+  showCategories: boolean;
+  showBestSellers: boolean;
+  showNewArrivals: boolean;
+  showBrandStory: boolean;
+  showCraftsmanship: boolean;
+  showInstagramGallery: boolean;
   brandStoryTitleEn: string | null;
   brandStoryTitleAr: string | null;
   brandStoryBodyEn: string | null;
@@ -129,17 +147,47 @@ export interface StorefrontSiteContentData {
   aboutBodyEn: string | null;
   aboutBodyAr: string | null;
   instagramGalleryUrls: string[];
+  homeSeoTitleEn: string | null;
+  homeSeoTitleAr: string | null;
+  homeSeoDescriptionEn: string | null;
+  homeSeoDescriptionAr: string | null;
+  productsSeoTitleEn: string | null;
+  productsSeoTitleAr: string | null;
+  productsSeoDescriptionEn: string | null;
+  productsSeoDescriptionAr: string | null;
+  collectionsSeoTitleEn: string | null;
+  collectionsSeoTitleAr: string | null;
+  collectionsSeoDescriptionEn: string | null;
+  collectionsSeoDescriptionAr: string | null;
+  aboutSeoTitleEn: string | null;
+  aboutSeoTitleAr: string | null;
+  aboutSeoDescriptionEn: string | null;
+  aboutSeoDescriptionAr: string | null;
+  contactSeoTitleEn: string | null;
+  contactSeoTitleAr: string | null;
+  contactSeoDescriptionEn: string | null;
+  contactSeoDescriptionAr: string | null;
 }
 
 const DEFAULT_SETTINGS: StorefrontSettingsData = {
   brandNameEn: "Placeholder Brand",
   brandNameAr: "اسم العلامة التجريبي",
+  brandDescriptionEn: null,
+  brandDescriptionAr: null,
   logo: null,
+  favicon: null,
+  ogImage: null,
   whatsappNumber: null,
   instagramUrl: null,
+  tiktokUrl: null,
+  facebookUrl: null,
   contactEmail: null,
   contactLocationEn: null,
   contactLocationAr: null,
+  seoTitleEn: null,
+  seoTitleAr: null,
+  seoDescriptionEn: null,
+  seoDescriptionAr: null,
   currency: "EGP",
   defaultLanguage: "en",
   supportedLanguages: ["en", "ar"],
@@ -148,6 +196,7 @@ const DEFAULT_SETTINGS: StorefrontSettingsData = {
 const DEFAULT_SITE_CONTENT: StorefrontSiteContentData = {
   announcementEn: null,
   announcementAr: null,
+  showAnnouncement: true,
   heroTitleEn: null,
   heroTitleAr: null,
   heroDescriptionEn: null,
@@ -156,6 +205,13 @@ const DEFAULT_SITE_CONTENT: StorefrontSiteContentData = {
   heroCtaTextAr: null,
   heroCtaHref: null,
   heroImage: null,
+  showFeaturedCollections: true,
+  showCategories: true,
+  showBestSellers: true,
+  showNewArrivals: true,
+  showBrandStory: true,
+  showCraftsmanship: true,
+  showInstagramGallery: true,
   brandStoryTitleEn: null,
   brandStoryTitleAr: null,
   brandStoryBodyEn: null,
@@ -169,6 +225,26 @@ const DEFAULT_SITE_CONTENT: StorefrontSiteContentData = {
   aboutBodyEn: null,
   aboutBodyAr: null,
   instagramGalleryUrls: [],
+  homeSeoTitleEn: null,
+  homeSeoTitleAr: null,
+  homeSeoDescriptionEn: null,
+  homeSeoDescriptionAr: null,
+  productsSeoTitleEn: null,
+  productsSeoTitleAr: null,
+  productsSeoDescriptionEn: null,
+  productsSeoDescriptionAr: null,
+  collectionsSeoTitleEn: null,
+  collectionsSeoTitleAr: null,
+  collectionsSeoDescriptionEn: null,
+  collectionsSeoDescriptionAr: null,
+  aboutSeoTitleEn: null,
+  aboutSeoTitleAr: null,
+  aboutSeoDescriptionEn: null,
+  aboutSeoDescriptionAr: null,
+  contactSeoTitleEn: null,
+  contactSeoTitleAr: null,
+  contactSeoDescriptionEn: null,
+  contactSeoDescriptionAr: null,
 };
 
 function toMediaItem(
@@ -203,25 +279,47 @@ export async function queryStoreSettings(db: AppDatabase): Promise<StorefrontSet
     return DEFAULT_SETTINGS;
   }
 
-  let logo: StorefrontMediaItem | null = null;
-  if (row.logoMediaId) {
-    const mediaRow = await db
+  const mediaIds = Array.from(
+    new Set(
+      [row.logoMediaId, row.faviconMediaId, row.ogMediaId].filter((id): id is string =>
+        Boolean(id),
+      ),
+    ),
+  );
+  const mediaMap = new Map<string, StorefrontMediaItem>();
+  if (mediaIds.length > 0) {
+    const mediaRows = await db
       .select()
       .from(mediaAssets)
-      .where(eq(mediaAssets.id, row.logoMediaId))
-      .get();
-    logo = toMediaItem(mediaRow);
+      .where(inArray(mediaAssets.id, mediaIds))
+      .all();
+    for (const mediaRow of mediaRows) {
+      const item = toMediaItem(mediaRow);
+      if (item) {
+        mediaMap.set(mediaRow.id, item);
+      }
+    }
   }
 
   return {
     brandNameEn: row.brandNameEn,
     brandNameAr: row.brandNameAr,
-    logo,
+    brandDescriptionEn: row.brandDescriptionEn,
+    brandDescriptionAr: row.brandDescriptionAr,
+    logo: row.logoMediaId ? (mediaMap.get(row.logoMediaId) ?? null) : null,
+    favicon: row.faviconMediaId ? (mediaMap.get(row.faviconMediaId) ?? null) : null,
+    ogImage: row.ogMediaId ? (mediaMap.get(row.ogMediaId) ?? null) : null,
     whatsappNumber: row.whatsappNumber,
     instagramUrl: row.instagramUrl,
+    tiktokUrl: row.tiktokUrl,
+    facebookUrl: row.facebookUrl,
     contactEmail: row.contactEmail,
     contactLocationEn: row.contactLocationEn,
     contactLocationAr: row.contactLocationAr,
+    seoTitleEn: row.seoTitleEn,
+    seoTitleAr: row.seoTitleAr,
+    seoDescriptionEn: row.seoDescriptionEn,
+    seoDescriptionAr: row.seoDescriptionAr,
     currency: row.currency,
     defaultLanguage: row.defaultLanguage,
     supportedLanguages: row.supportedLanguages,
@@ -247,6 +345,7 @@ export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteC
   return {
     announcementEn: row.announcementEn,
     announcementAr: row.announcementAr,
+    showAnnouncement: Boolean(row.showAnnouncement),
     heroTitleEn: row.heroTitleEn,
     heroTitleAr: row.heroTitleAr,
     heroDescriptionEn: row.heroDescriptionEn,
@@ -255,6 +354,13 @@ export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteC
     heroCtaTextAr: row.heroCtaTextAr,
     heroCtaHref: row.heroCtaHref,
     heroImage,
+    showFeaturedCollections: Boolean(row.showFeaturedCollections),
+    showCategories: Boolean(row.showCategories),
+    showBestSellers: Boolean(row.showBestSellers),
+    showNewArrivals: Boolean(row.showNewArrivals),
+    showBrandStory: Boolean(row.showBrandStory),
+    showCraftsmanship: Boolean(row.showCraftsmanship),
+    showInstagramGallery: Boolean(row.showInstagramGallery),
     brandStoryTitleEn: row.brandStoryTitleEn,
     brandStoryTitleAr: row.brandStoryTitleAr,
     brandStoryBodyEn: row.brandStoryBodyEn,
@@ -268,6 +374,26 @@ export async function querySiteContent(db: AppDatabase): Promise<StorefrontSiteC
     aboutBodyEn: row.aboutBodyEn,
     aboutBodyAr: row.aboutBodyAr,
     instagramGalleryUrls: row.instagramGalleryUrls ?? [],
+    homeSeoTitleEn: row.homeSeoTitleEn,
+    homeSeoTitleAr: row.homeSeoTitleAr,
+    homeSeoDescriptionEn: row.homeSeoDescriptionEn,
+    homeSeoDescriptionAr: row.homeSeoDescriptionAr,
+    productsSeoTitleEn: row.productsSeoTitleEn,
+    productsSeoTitleAr: row.productsSeoTitleAr,
+    productsSeoDescriptionEn: row.productsSeoDescriptionEn,
+    productsSeoDescriptionAr: row.productsSeoDescriptionAr,
+    collectionsSeoTitleEn: row.collectionsSeoTitleEn,
+    collectionsSeoTitleAr: row.collectionsSeoTitleAr,
+    collectionsSeoDescriptionEn: row.collectionsSeoDescriptionEn,
+    collectionsSeoDescriptionAr: row.collectionsSeoDescriptionAr,
+    aboutSeoTitleEn: row.aboutSeoTitleEn,
+    aboutSeoTitleAr: row.aboutSeoTitleAr,
+    aboutSeoDescriptionEn: row.aboutSeoDescriptionEn,
+    aboutSeoDescriptionAr: row.aboutSeoDescriptionAr,
+    contactSeoTitleEn: row.contactSeoTitleEn,
+    contactSeoTitleAr: row.contactSeoTitleAr,
+    contactSeoDescriptionEn: row.contactSeoDescriptionEn,
+    contactSeoDescriptionAr: row.contactSeoDescriptionAr,
   };
 }
 
@@ -625,23 +751,56 @@ export async function queryHasVisibleCollections(
   return Boolean(row);
 }
 
-export const getStorefrontChromeData = cache(async () => {
+export const getStorefrontSettings = cache(async (): Promise<StorefrontSettingsData> => {
   const db = await getDb();
+  return queryStoreSettings(db);
+});
+
+export const getStorefrontSiteContent = cache(async (): Promise<StorefrontSiteContentData> => {
+  const db = await getDb();
+  return querySiteContent(db);
+});
+
+export const getHasVisibleCollections = cache(async (): Promise<boolean> => {
+  const db = await getDb();
+  return queryHasVisibleCollections(db);
+});
+
+export const getVisibleCollections = cache(async (): Promise<StorefrontCollectionSummary[]> => {
+  const db = await getDb();
+  return queryVisibleCollections(db);
+});
+
+export const getPublishedProducts = cache(async (): Promise<StorefrontProductSummary[]> => {
+  const db = await getDb();
+  return queryPublishedProducts(db);
+});
+
+export const getPublishedProductBySlugCached = cache(async (slug: string) => {
+  const db = await getDb();
+  return queryPublishedProductBySlug(db, slug);
+});
+
+export const getCollectionDetailBySlugCached = cache(async (slug: string) => {
+  const db = await getDb();
+  return queryCollectionDetailBySlug(db, slug);
+});
+
+export const getStorefrontChromeData = cache(async () => {
   const [settings, site, hasCollections] = await Promise.all([
-    queryStoreSettings(db),
-    querySiteContent(db),
-    queryHasVisibleCollections(db),
+    getStorefrontSettings(),
+    getStorefrontSiteContent(),
+    getHasVisibleCollections(),
   ]);
   return { settings, site, hasCollections };
 });
 
 export const getHomePageData = cache(async () => {
-  const db = await getDb();
   const [settings, site, visibleCollections, publishedProducts] = await Promise.all([
-    queryStoreSettings(db),
-    querySiteContent(db),
-    queryVisibleCollections(db),
-    queryPublishedProducts(db),
+    getStorefrontSettings(),
+    getStorefrontSiteContent(),
+    getVisibleCollections(),
+    getPublishedProducts(),
   ]);
 
   return {

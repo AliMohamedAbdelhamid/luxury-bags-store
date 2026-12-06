@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { AboutView } from "@/features/storefront/AboutView";
-import { getDictionary } from "@/lib/storefront/i18n";
+import { generateStaticPageMetadata } from "@/lib/storefront/seo";
 
-export function generateMetadata(): Metadata {
-  const dict = getDictionary("en");
-  return {
-    title: dict.nav.about,
-    description: dict.about.fallbackBody,
-  };
+export async function generateMetadata(): Promise<Metadata> {
+  return generateStaticPageMetadata("about", "en");
 }
 
 export default async function EnglishAboutPage() {

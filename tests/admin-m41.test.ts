@@ -103,7 +103,7 @@ describe("M4.1 admin login, shell, and overview rendering", () => {
     expect(html).not.toContain("Register");
   });
 
-  it("renders AdminShell with active Overview, upcoming section destinations, user metadata, and Sign Out", () => {
+  it("renders AdminShell with active Overview, all enabled admin destinations, user metadata, and Sign Out", () => {
     const html = renderToStaticMarkup(
       createElement(
         AdminShell,
@@ -117,7 +117,7 @@ describe("M4.1 admin login, shell, and overview rendering", () => {
 
     expect(html).toContain('href="/admin"');
     expect(html).toContain('data-active="true"');
-    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('href="/admin/settings"');
     expect(html).toContain('type="button"');
     expect(html).toContain("Products");
     expect(html).toContain("Collections");

@@ -1,18 +1,21 @@
-import { getDb } from "@/db";
 import {
   getDictionary,
   pickLocalized,
   type Locale,
 } from "@/lib/storefront/i18n";
-import { queryStoreSettings } from "@/lib/storefront/queries";
+import { getStorefrontSettings } from "@/lib/storefront/queries";
+import { sanitizeExternalHttpUrl } from "@/lib/storefront/url";
 import { normalizeWhatsAppDigits } from "@/lib/storefront/whatsapp";
 
 export async function ContactView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const db = await getDb();
-  const settings = await queryStoreSettings(db);
+  const settings = await getStorefrontSettings();
 
   const whatsappDigits = normalizeWhatsAppDigits(settings.whatsappNumber);
+  const instagramUrl = sanitizeExternalHttpUrl(settings.instagramUrl);
+  const tiktokUrl = sanitizeExternalHttpUrl(settings.tiktokUrl);
+  const facebookUrl = sanitizeExternalHttpUrl(settings.facebookUrl);
+  const contactEmail = settings.contactEmail?.trim() || null;
   const locationText = pickLocalized(
     locale,
     settings.contactLocationEn,
@@ -62,10 +65,10 @@ export async function ContactView({ locale }: { locale: Locale }) {
             <h2 className="section-title" style={{ fontSize: "1.65rem" }}>
               {dict.contact.instagramTitle}
             </h2>
-            {settings.instagramUrl ? (
+            {instagramUrl ? (
               <div>
                 <a
-                  href={settings.instagramUrl}
+                  href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="button button-outline"
@@ -82,14 +85,14 @@ export async function ContactView({ locale }: { locale: Locale }) {
             <h2 className="section-title" style={{ fontSize: "1.65rem" }}>
               {dict.contact.emailTitle}
             </h2>
-            {settings.contactEmail ? (
+            {contactEmail ? (
               <a
-                href={`mailto:${settings.contactEmail}`}
+                href={`mailto:${contactEmail}`}
                 className="lead-copy"
                 style={{ textDecoration: "underline" }}
               >
                 <span dir="ltr" className="ltr-isolate">
-                  {settings.contactEmail}
+                  {contactEmail}
                 </span>
               </a>
             ) : (
@@ -105,6 +108,42 @@ export async function ContactView({ locale }: { locale: Locale }) {
               {locationText || dict.contact.unconfiguredLabel}
             </p>
           </article>
+
+          {tiktokUrl ? (
+            <article className="contact-card">
+              <h2 className="section-title" style={{ fontSize: "1.65rem" }}>
+                {dict.contact.tiktokTitle}
+              </h2>
+              <div>
+                <a
+                  href={tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button button-outline"
+                >
+                  {dict.contact.tiktokAction}
+                </a>
+              </div>
+            </article>
+          ) : null}
+
+          {facebookUrl ? (
+            <article className="contact-card">
+              <h2 className="section-title" style={{ fontSize: "1.65rem" }}>
+                {dict.contact.facebookTitle}
+              </h2>
+              <div>
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button button-outline"
+                >
+                  {dict.contact.facebookAction}
+                </a>
+              </div>
+            </article>
+          ) : null}
         </div>
       </section>
     </>

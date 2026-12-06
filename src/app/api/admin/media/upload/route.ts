@@ -12,6 +12,7 @@ import {
 import {
   ADMIN_MAX_UPLOAD_MB,
   MediaStorageError,
+  normalizeAdminMediaUploadFolder,
 } from "@/lib/media/storage";
 
 export const dynamic = "force-dynamic";
@@ -56,13 +57,7 @@ export async function POST(request: Request) {
 
     const altEnRaw = formData.get("altEn");
     const altArRaw = formData.get("altAr");
-    const folderRaw = formData.get("folder");
-    const folder =
-      folderRaw === "collections"
-        ? "collections"
-        : folderRaw === "library"
-          ? "library"
-          : "products";
+    const folder = normalizeAdminMediaUploadFolder(formData.get("folder"));
 
     const storage = await createServerMediaStorage();
     const db = await getDb();

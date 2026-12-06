@@ -125,7 +125,14 @@ export function HeaderNav({
 
         <Link href={localizePath("/", locale)} className="brand-mark">
           {logoUrl ? (
-            <Image src={logoUrl} alt={logoAlt} width={140} height={36} priority />
+            <Image
+              src={logoUrl}
+              alt={logoAlt}
+              width={140}
+              height={36}
+              className="brand-logo-img"
+              priority
+            />
           ) : (
             <span className="brand-title">{brandName}</span>
           )}

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   localizePath,
@@ -6,6 +7,10 @@ import {
   type StorefrontDictionary,
 } from "@/lib/storefront/i18n";
 import type { StorefrontSettingsData } from "@/lib/storefront/queries";
+import {
+  sanitizeExternalHttpUrl,
+  sanitizeStorefrontMediaSrc,
+} from "@/lib/storefront/url";
 import { normalizeWhatsAppDigits } from "@/lib/storefront/whatsapp";
 
 interface FooterProps {
@@ -26,21 +31,62 @@ export function Footer({
     settings.brandNameEn,
     settings.brandNameAr,
   );
+  const brandDescription =
+    pickLocalized(
+      locale,
+      settings.brandDescriptionEn,
+      settings.brandDescriptionAr,
+    ) || dict.footer.editorialNote;
+  const logoUrl = sanitizeStorefrontMediaSrc(settings.logo?.url);
+  const logoAlt =
+    pickLocalized(locale, settings.logo?.altEn, settings.logo?.altAr) ||
+    brandName;
   const locationText = pickLocalized(
     locale,
     settings.contactLocationEn,
     settings.contactLocationAr,
   );
   const whatsappDigits = normalizeWhatsAppDigits(settings.whatsappNumber);
+  const instagramUrl = sanitizeExternalHttpUrl(settings.instagramUrl);
+  const tiktokUrl = sanitizeExternalHttpUrl(settings.tiktokUrl);
+  const facebookUrl = sanitizeExternalHttpUrl(settings.facebookUrl);
+  const contactEmail = settings.contactEmail?.trim() || null;
+
+  const hasAnyContact = Boolean(
+    whatsappDigits ||
+      instagramUrl ||
+      tiktokUrl ||
+      facebookUrl ||
+      contactEmail ||
+      locationText,
+  );
 
   return (
     <footer className="site-footer">
       <div className="container">
         <div className="footer-grid">
           <div>
-            <p className="brand-title" style={{ margin: "0 0 0.85rem" }}>
-              {brandName}
-            </p>
+            {logoUrl ? (
+              <Link
+                href={localizePath("/", locale)}
+                className="footer-brand-mark"
+                aria-label={brandName}
+              >
+                <span className="footer-logo-frame">
+                  <Image
+                    src={logoUrl}
+                    alt={logoAlt}
+                    width={140}
+                    height={36}
+                    className="footer-logo-img"
+                  />
+                </span>
+              </Link>
+            ) : (
+              <p className="brand-title" style={{ margin: "0 0 0.85rem" }}>
+                {brandName}
+              </p>
+            )}
             <p
               style={{
                 margin: 0,
@@ -49,7 +95,7 @@ export function Footer({
                 fontSize: "0.94rem",
               }}
             >
-              {dict.footer.editorialNote}
+              {brandDescription}
             </p>
           </div>
 
@@ -84,25 +130,38 @@ export function Footer({
                   {dict.contact.whatsappAction}
                 </a>
               ) : null}
-              {settings.instagramUrl ? (
+              {instagramUrl ? (
                 <a
-                  href={settings.instagramUrl}
+                  href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   {dict.contact.instagramTitle}
                 </a>
               ) : null}
-              {settings.contactEmail ? (
-                <a href={`mailto:${settings.contactEmail}`}>
-                  {settings.contactEmail}
+              {tiktokUrl ? (
+                <a
+                  href={tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {dict.contact.tiktokTitle}
                 </a>
               ) : null}
+              {facebookUrl ? (
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {dict.contact.facebookTitle}
+                </a>
+              ) : null}
+              {contactEmail ? (
+                <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+              ) : null}
               {locationText ? <span>{locationText}</span> : null}
-              {!whatsappDigits &&
-              !settings.instagramUrl &&
-              !settings.contactEmail &&
-              !locationText ? (
+              {!hasAnyContact ? (
                 <Link href={localizePath("/contact", locale)}>
                   {dict.contact.title}
                 </Link>

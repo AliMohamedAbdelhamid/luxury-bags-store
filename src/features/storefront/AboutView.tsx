@@ -9,13 +9,14 @@ import { getStorefrontChromeData } from "@/lib/storefront/queries";
 
 export async function AboutView({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const { site, hasCollections } = await getStorefrontChromeData();
+  const { settings, site, hasCollections } = await getStorefrontChromeData();
 
   const title =
     pickLocalized(locale, site.aboutTitleEn, site.aboutTitleAr) ||
     dict.about.fallbackTitle;
   const body =
     pickLocalized(locale, site.aboutBodyEn, site.aboutBodyAr) ||
+    pickLocalized(locale, settings.brandDescriptionEn, settings.brandDescriptionAr) ||
     dict.about.fallbackBody;
   const storyTitle =
     pickLocalized(locale, site.brandStoryTitleEn, site.brandStoryTitleAr) ||

@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import { CollectionsView } from "@/features/storefront/CollectionsView";
-import { getDictionary } from "@/lib/storefront/i18n";
+import { generateStaticPageMetadata } from "@/lib/storefront/seo";
 
-export function generateMetadata(): Metadata {
-  const dict = getDictionary("ar");
-  return {
-    title: dict.collections.title,
-    description: dict.collections.subtitle,
-  };
+export async function generateMetadata(): Promise<Metadata> {
+  return generateStaticPageMetadata("collections", "ar");
 }
 
 export default async function ArabicCollectionsPage() {

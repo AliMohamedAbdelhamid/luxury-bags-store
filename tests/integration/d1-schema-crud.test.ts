@@ -193,11 +193,21 @@ describe("local D1 schema, migrations, and catalog/site CRUD", () => {
         db.delete(mediaAssets).where(eq(mediaAssets.id, mediaId)).run(),
       ).rejects.toThrow();
 
-      // Store settings & site content CRUD
+      // Store settings & site content CRUD (M4.5 extended branding, social, visibility flags, and SEO fields)
       await db
         .insert(storeSettings)
         .values({
           id: settingsId,
+          brandDescriptionEn: "Architectural leather handbags crafted in Cairo.",
+          brandDescriptionAr: "حقائب جلدية مصممة بعناية.",
+          faviconMediaId: mediaId,
+          ogMediaId: mediaId,
+          tiktokUrl: "https://www.tiktok.com/@placeholder_brand",
+          facebookUrl: "https://www.facebook.com/placeholder_brand",
+          seoTitleEn: "Maison Global Title",
+          seoTitleAr: "العنوان العام",
+          seoDescriptionEn: "Global luxury handbag description",
+          seoDescriptionAr: "وصف عام للمتجر",
           currency: "EGP",
           defaultLanguage: "en",
           supportedLanguages: ["en", "ar"],
@@ -210,6 +220,11 @@ describe("local D1 schema, migrations, and catalog/site CRUD", () => {
           id: contentId,
           heroTitleEn: "Placeholder Hero",
           heroTitleAr: "عنوان تجريبي",
+          homeSeoTitleEn: "Home SEO EN",
+          productsSeoTitleEn: "Products SEO EN",
+          collectionsSeoTitleEn: "Collections SEO EN",
+          aboutSeoTitleEn: "About SEO EN",
+          contactSeoTitleEn: "Contact SEO EN",
           instagramGalleryUrls: ["https://instagram.com/placeholder"],
         })
         .run();
@@ -221,6 +236,26 @@ describe("local D1 schema, migrations, and catalog/site CRUD", () => {
         .get();
       expect(savedSettings?.currency).toBe("EGP");
       expect(savedSettings?.supportedLanguages).toEqual(["en", "ar"]);
+      expect(savedSettings?.faviconMediaId).toBe(mediaId);
+      expect(savedSettings?.ogMediaId).toBe(mediaId);
+      expect(savedSettings?.tiktokUrl).toBe("https://www.tiktok.com/@placeholder_brand");
+      expect(savedSettings?.seoTitleEn).toBe("Maison Global Title");
+
+      const savedSiteContent = await db
+        .select()
+        .from(siteContent)
+        .where(eq(siteContent.id, contentId))
+        .get();
+      expect(savedSiteContent?.showAnnouncement).toBe(true);
+      expect(savedSiteContent?.showFeaturedCollections).toBe(true);
+      expect(savedSiteContent?.showCategories).toBe(true);
+      expect(savedSiteContent?.showBestSellers).toBe(true);
+      expect(savedSiteContent?.showNewArrivals).toBe(true);
+      expect(savedSiteContent?.showBrandStory).toBe(true);
+      expect(savedSiteContent?.showCraftsmanship).toBe(true);
+      expect(savedSiteContent?.showInstagramGallery).toBe(true);
+      expect(savedSiteContent?.productsSeoTitleEn).toBe("Products SEO EN");
+      expect(savedSiteContent?.contactSeoTitleEn).toBe("Contact SEO EN");
 
       // Deleting product cascades to variants, collection links, and product_images
       await db.delete(products).where(eq(products.id, productId)).run();
@@ -231,7 +266,7 @@ describe("local D1 schema, migrations, and catalog/site CRUD", () => {
         .all();
       expect(remainingVariants).toHaveLength(0);
 
-      // Now mediaAsset can be deleted safely (collection coverMediaId sets to null on delete)
+      // Now mediaAsset can be deleted safely (collection coverMediaId + store_settings faviconMediaId & ogMediaId set to null)
       await db.delete(mediaAssets).where(eq(mediaAssets.id, mediaId)).run();
       const updatedCollection = await db
         .select()
@@ -239,6 +274,13 @@ describe("local D1 schema, migrations, and catalog/site CRUD", () => {
         .where(eq(collections.id, collectionId))
         .get();
       expect(updatedCollection?.coverMediaId).toBeNull();
+      const updatedSettingsAfterMediaDelete = await db
+        .select()
+        .from(storeSettings)
+        .where(eq(storeSettings.id, settingsId))
+        .get();
+      expect(updatedSettingsAfterMediaDelete?.faviconMediaId).toBeNull();
+      expect(updatedSettingsAfterMediaDelete?.ogMediaId).toBeNull();
     } finally {
       await db.delete(productImages).where(eq(productImages.id, productImageId)).run().catch(() => {});
       await db.delete(productCollections).where(eq(productCollections.productId, productId)).run().catch(() => {});

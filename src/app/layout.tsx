@@ -40,10 +40,7 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: {
-    default: "Luxury Handbags Catalog",
-    template: "%s | Luxury Handbags Catalog",
-  },
+  title: "Luxury Handbags Catalog",
   description:
     "Quiet luxury handbags and structured leather silhouettes crafted for timeless daily carry.",
 };

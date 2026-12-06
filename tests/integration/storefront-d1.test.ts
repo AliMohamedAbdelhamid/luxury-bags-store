@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "@/db";
-import { collections, products } from "@/db/schema";
+import { collections, mediaAssets, products } from "@/db/schema";
+import { updateAdminSettingsBundle } from "@/lib/admin/settings";
 import {
   queryCollectionDetailBySlug,
   queryHasVisibleCollections,
@@ -219,6 +220,81 @@ describe("local D1 storefront queries and seeded catalog visibility", () => {
           .where(inArray(collections.id, currentlyVisibleIds))
           .run();
       }
+    }
+  });
+
+  it("hydrates storefront settings, visibility toggles, branding media, and SEO fields from admin settings updates", async () => {
+    const db = createDb(proxy.env.DB);
+    const suffix = randomUUID().slice(0, 8);
+    const now = new Date();
+    const mediaIds = [`m45-fav-${suffix}`, `m45-og-${suffix}`, `m45-logo-${suffix}`];
+
+    await db
+      .insert(mediaAssets)
+      .values(
+        mediaIds.map((id, idx) => ({
+          id,
+          providerFileId: `pk-${id}`,
+          url: `https://ik.imagekit.io/demo/branding/${id}.png`,
+          filePath: `/branding/${id}.png`,
+          fileName: `${id}.png`,
+          mimeType: "image/png",
+          sizeBytes: 256,
+          width: idx === 1 ? 1200 : 128,
+          height: idx === 1 ? 630 : 128,
+          createdAt: now,
+        })),
+      )
+      .run();
+
+    try {
+      await updateAdminSettingsBundle(db, {
+        storeSettings: {
+          brandNameEn: `Maison Step5 ${suffix}`,
+          brandNameAr: `دار خطوة ${suffix}`,
+          brandDescriptionEn: "Bespoke leather studio.",
+          brandDescriptionAr: "استوديو جلود فاخرة.",
+          logoMediaId: mediaIds[2],
+          faviconMediaId: mediaIds[0],
+          ogMediaId: mediaIds[1],
+          tiktokUrl: "https://www.tiktok.com/@step5_luxury",
+          facebookUrl: "https://www.facebook.com/step5luxury",
+          seoTitleEn: "Step 5 Global EN",
+          seoTitleAr: "عنوان عام",
+          currency: "USD",
+          defaultLanguage: "ar",
+        },
+        siteContent: {
+          showAnnouncement: false,
+          showBestSellers: false,
+          showInstagramGallery: false,
+          productsSeoTitleEn: "Custom Step 5 Products",
+        },
+      });
+
+      const [settings, site] = await Promise.all([
+        queryStoreSettings(db),
+        querySiteContent(db),
+      ]);
+
+      expect(settings.brandNameEn).toBe(`Maison Step5 ${suffix}`);
+      expect(settings.brandDescriptionAr).toBe("استوديو جلود فاخرة.");
+      expect(settings.logo?.id).toBe(mediaIds[2]);
+      expect(settings.favicon?.id).toBe(mediaIds[0]);
+      expect(settings.ogImage?.id).toBe(mediaIds[1]);
+      expect(settings.tiktokUrl).toBe("https://www.tiktok.com/@step5_luxury");
+      expect(settings.facebookUrl).toBe("https://www.facebook.com/step5luxury");
+      expect(settings.seoTitleEn).toBe("Step 5 Global EN");
+      expect(settings.currency).toBe("USD");
+      expect(settings.defaultLanguage).toBe("ar");
+
+      expect(site.showAnnouncement).toBe(false);
+      expect(site.showBestSellers).toBe(false);
+      expect(site.showInstagramGallery).toBe(false);
+      expect(site.showFeaturedCollections).toBe(true);
+      expect(site.productsSeoTitleEn).toBe("Custom Step 5 Products");
+    } finally {
+      await db.delete(mediaAssets).where(inArray(mediaAssets.id, mediaIds)).run();
     }
   });
 });

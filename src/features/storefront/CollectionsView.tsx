@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { CollectionCard } from "@/components/storefront/CollectionCard";
-import { getDb } from "@/db";
 import {
   getDictionary,
   localizePath,
   type Locale,
 } from "@/lib/storefront/i18n";
 import {
-  queryVisibleCollections,
+  getVisibleCollections,
   type StorefrontCollectionSummary,
 } from "@/lib/storefront/queries";
 
@@ -70,7 +69,6 @@ export function CollectionsViewContent({
 }
 
 export async function CollectionsView({ locale }: { locale: Locale }) {
-  const db = await getDb();
-  const collections = await queryVisibleCollections(db);
+  const collections = await getVisibleCollections();
   return <CollectionsViewContent locale={locale} collections={collections} />;
 }

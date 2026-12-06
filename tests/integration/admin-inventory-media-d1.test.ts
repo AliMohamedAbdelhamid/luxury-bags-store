@@ -344,7 +344,20 @@ describe("M4.4 inventory & media library D1 integration", () => {
     ).toBe(false);
     await db
       .update(storeSettingsTable)
-      .set({ logoMediaId: null })
+      .set({ logoMediaId: null, faviconMediaId: asset.id, ogMediaId: asset.id })
+      .where(eq(storeSettingsTable.id, "default"))
+      .run();
+
+    refs = await inspectMediaAssetReferences(db, asset.id);
+    expect(refs?.byLocation.storeFavicon).toBe(1);
+    expect(refs?.byLocation.storeOgImage).toBe(1);
+    expect(
+      (await deleteMediaAssetStrict(db, asset.id, storage)).deleted,
+    ).toBe(false);
+
+    await db
+      .update(storeSettingsTable)
+      .set({ faviconMediaId: null, ogMediaId: null })
       .where(eq(storeSettingsTable.id, "default"))
       .run();
 

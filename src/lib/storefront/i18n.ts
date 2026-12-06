@@ -164,6 +164,10 @@ export interface StorefrontDictionary {
     whatsappAction: string;
     instagramTitle: string;
     instagramAction: string;
+    tiktokTitle: string;
+    tiktokAction: string;
+    facebookTitle: string;
+    facebookAction: string;
     emailTitle: string;
     locationTitle: string;
     unconfiguredLabel: string;
@@ -288,6 +292,10 @@ const EN_DICTIONARY: StorefrontDictionary = {
     whatsappAction: "Message on WhatsApp",
     instagramTitle: "Instagram",
     instagramAction: "Visit Instagram",
+    tiktokTitle: "TikTok",
+    tiktokAction: "Visit TikTok",
+    facebookTitle: "Facebook",
+    facebookAction: "Visit Facebook",
     emailTitle: "Email",
     locationTitle: "Atelier / Location",
     unconfiguredLabel: "Not configured yet — update in Store Settings.",
@@ -412,6 +420,10 @@ const AR_DICTIONARY: StorefrontDictionary = {
     whatsappAction: "مراسلة عبر واتساب",
     instagramTitle: "إنستغرام",
     instagramAction: "زيارة إنستغرام",
+    tiktokTitle: "تيك توك",
+    tiktokAction: "زيارة تيك توك",
+    facebookTitle: "فيسبوك",
+    facebookAction: "زيارة فيسبوك",
     emailTitle: "البريد الإلكتروني",
     locationTitle: "المعرض / الموقع",
     unconfiguredLabel: "غير مُعد بعد — يُحدّث من إعدادات المتجر.",

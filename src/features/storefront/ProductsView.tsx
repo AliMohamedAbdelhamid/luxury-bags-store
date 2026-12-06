@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductSortSelect } from "@/components/storefront/ProductSortSelect";
-import { getDb } from "@/db";
 import {
   formatCategoryLabel,
   parseProductSortKey,
@@ -13,8 +12,8 @@ import {
   type Locale,
 } from "@/lib/storefront/i18n";
 import {
-  queryPublishedProducts,
-  queryStoreSettings,
+  getPublishedProducts,
+  getStorefrontSettings,
 } from "@/lib/storefront/queries";
 
 export async function ProductsView({
@@ -27,10 +26,9 @@ export async function ProductsView({
   categoryParam?: string;
 }) {
   const dict = getDictionary(locale);
-  const db = await getDb();
   const [settings, allProducts] = await Promise.all([
-    queryStoreSettings(db),
-    queryPublishedProducts(db),
+    getStorefrontSettings(),
+    getPublishedProducts(),
   ]);
 
   const activeCategory = categoryParam?.trim().toLowerCase() || null;

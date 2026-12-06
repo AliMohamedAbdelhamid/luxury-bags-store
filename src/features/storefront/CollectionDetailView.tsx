@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductSortSelect } from "@/components/storefront/ProductSortSelect";
-import { getDb } from "@/db";
 import { parseProductSortKey, sortProducts } from "@/lib/storefront/format";
 import {
   getDictionary,
@@ -12,30 +11,16 @@ import {
   type Locale,
 } from "@/lib/storefront/i18n";
 import {
-  queryCollectionDetailBySlug,
-  queryStoreSettings,
+  getCollectionDetailBySlugCached,
+  getStorefrontSettings,
 } from "@/lib/storefront/queries";
+import { generateCollectionSeoMetadata } from "@/lib/storefront/seo";
 
 export async function generateCollectionDetailMetadata(
   locale: Locale,
   slug: string,
 ) {
-  const db = await getDb();
-  const detail = await queryCollectionDetailBySlug(db, slug);
-  if (!detail) {
-    return {};
-  }
-  const title = pickLocalized(
-    locale,
-    detail.collection.nameEn,
-    detail.collection.nameAr,
-  );
-  const description = pickLocalized(
-    locale,
-    detail.collection.descriptionEn,
-    detail.collection.descriptionAr,
-  );
-  return { title, description: description || undefined };
+  return generateCollectionSeoMetadata(locale, slug);
 }
 
 export async function CollectionDetailView({
@@ -48,10 +33,9 @@ export async function CollectionDetailView({
   sortParam?: string;
 }) {
   const dict = getDictionary(locale);
-  const db = await getDb();
   const [settings, detail] = await Promise.all([
-    queryStoreSettings(db),
-    queryCollectionDetailBySlug(db, slug),
+    getStorefrontSettings(),
+    getCollectionDetailBySlugCached(slug),
   ]);
 
   if (!detail) {
