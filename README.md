@@ -1,7 +1,7 @@
 # Luxury Bags Store — Bilingual Storefront, Database & Infrastructure
 
 Commercial luxury women's leather handbag catalog and brand platform.  
-**Current Stage:** Milestone 3 (Bilingual Storefront — unprefixed English `/` & Arabic RTL `/ar/`). Admin dashboard UI is scheduled for Milestone 4.
+**Current Stage:** Milestones 1–5 complete (Foundation, D1 + Better Auth, Bilingual EN/AR Storefront, Admin Console, Security/Performance/SEO/Accessibility); Milestone 6 handover documentation prepared.
 
 ---
 
@@ -20,7 +20,7 @@ Commercial luxury women's leather handbag catalog and brand platform.
 | Migrations & CLI | Drizzle Kit + Wrangler | Separate schema migration tooling from runtime Worker bindings |
 | Testing | Vitest | Fast unit tests + local Wrangler D1 integration & smoke tests |
 
-See [docs/DATABASE_AND_AUTH.md](./docs/DATABASE_AND_AUTH.md) for the complete M2 schema inventory, Better Auth compatibility notes, and security architecture.
+See [docs/DATABASE_AND_AUTH.md](./docs/DATABASE_AND_AUTH.md) for the complete M2 schema inventory, Better Auth compatibility notes, and security architecture, [docs/D1_BACKUP_AND_RESTORE.md](./docs/D1_BACKUP_AND_RESTORE.md) for database export/restore procedures, and [docs/OWNER_HANDOVER_GUIDE.md](./docs/OWNER_HANDOVER_GUIDE.md) for day-to-day store management.
 
 ---
 
@@ -47,7 +47,8 @@ See [docs/DATABASE_AND_AUTH.md](./docs/DATABASE_AND_AUTH.md) for the complete M2
    - Reference [`.env.example`](./.env.example) for required variables:
      - `IMAGEKIT_URL_ENDPOINT`, `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_UPLOAD_FOLDER`, `IMAGEKIT_PRIVATE_KEY`
      - `BETTER_AUTH_SECRET` (at least 32 random characters; generate with `openssl rand -base64 32`)
-     - `BETTER_AUTH_URL` (e.g., `http://127.0.0.1:8787` for local Wrangler preview)
+     - `BETTER_AUTH_URL` (e.g., `http://127.0.0.1:8787` for local Wrangler preview, `https://...` in production)
+     - `NEXT_PUBLIC_SITE_URL` (canonical public origin for `sitemap.xml`, `robots.txt`, Open Graph, and JSON-LD; e.g., `http://127.0.0.1:8787` locally or `https://...` in production)
    - Place local Worker secrets in `.dev.vars` (gitignored). Never commit `.env`, `.env.*`, or `.dev.vars`, and never expose `IMAGEKIT_PRIVATE_KEY` or `BETTER_AUTH_SECRET` via `NEXT_PUBLIC_*`.
 
 ---
