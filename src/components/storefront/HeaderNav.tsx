@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   localizePath,
   stripLocalePrefix,
@@ -60,8 +60,31 @@ export function HeaderNav({
   dict,
 }: HeaderNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const pathname = usePathname() || "/";
   const basePath = stripLocalePrefix(pathname);
+
+  useEffect(() => {
+    if (menuOpen) {
+      const firstLink = drawerRef.current?.querySelector<HTMLElement>("a");
+      firstLink?.focus();
+    } else if (wasOpenRef.current) {
+      toggleButtonRef.current?.focus();
+    }
+    wasOpenRef.current = menuOpen;
+
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
 
   const navItems = [
     { href: localizePath("/", locale), base: "/", label: dict.nav.home },
@@ -101,6 +124,7 @@ export function HeaderNav({
     <header className="site-header">
       <div className="container header-inner">
         <button
+          ref={toggleButtonRef}
           type="button"
           className="mobile-menu-toggle"
           aria-expanded={menuOpen}
@@ -111,16 +135,20 @@ export function HeaderNav({
         </button>
 
         <nav className="header-nav" aria-label={dict.footer.navigationHeading}>
-          {navItems.map((item) => (
-            <Link
-              key={item.base}
-              href={item.href}
-              className="nav-link"
-              data-active={isActive(item.base)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const active = isActive(item.base);
+            return (
+              <Link
+                key={item.base}
+                href={item.href}
+                className="nav-link"
+                data-active={active}
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <Link href={localizePath("/", locale)} className="brand-mark">
@@ -160,25 +188,31 @@ export function HeaderNav({
         </div>
       </div>
 
-      <div
+      <nav
+        ref={drawerRef}
         id="mobile-nav-drawer"
         className="mobile-drawer"
         data-open={menuOpen}
+        aria-label={dict.footer.navigationHeading}
       >
         <div className="container mobile-drawer-list">
-          {navItems.map((item) => (
-            <Link
-              key={item.base}
-              href={item.href}
-              className="nav-link"
-              data-active={isActive(item.base)}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const active = isActive(item.base);
+            return (
+              <Link
+                key={item.base}
+                href={item.href}
+                className="nav-link"
+                data-active={active}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setMenuOpen(false)}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

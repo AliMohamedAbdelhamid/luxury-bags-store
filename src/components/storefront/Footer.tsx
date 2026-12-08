@@ -190,6 +190,7 @@ export function Footer({
             <Link
               href={localizePath("/", locale === "en" ? "ar" : "en")}
               hrefLang={locale === "en" ? "ar" : "en"}
+              aria-label={dict.nav.switchLanguageLabel}
             >
               {dict.nav.switchLanguageText}
             </Link>

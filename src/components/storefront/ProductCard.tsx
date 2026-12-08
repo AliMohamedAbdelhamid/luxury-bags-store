@@ -33,7 +33,11 @@ export function ProductCard({ product, currency, locale }: ProductCardProps) {
 
   return (
     <article className="product-card">
-      <Link href={localizePath(`/products/${product.slug}`, locale)}>
+      <Link
+        href={localizePath(`/products/${product.slug}`, locale)}
+        tabIndex={-1}
+        aria-hidden="true"
+      >
         <div className="product-card-media">
           <Image
             src={coverUrl}

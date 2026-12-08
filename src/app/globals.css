@@ -76,6 +76,13 @@ select {
   outline-offset: 2px;
 }
 
+.site-footer :focus-visible,
+.editorial-panel-dark :focus-visible,
+.pdp-lightbox-backdrop :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -377,6 +384,15 @@ h3 {
     justify-self: start;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .lang-switch {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
     justify-content: center;
   }
 
@@ -818,8 +834,8 @@ h3 {
 
 .pdp-nav-btn {
   pointer-events: auto;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
   border: 1px solid var(--hairline-strong);
   background-color: rgba(245, 240, 232, 0.9);
@@ -1375,7 +1391,7 @@ h3 {
   }
 
   .pdp-lightbox-arrow {
-    width: 2.45rem;
-    height: 2.45rem;
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }

@@ -129,6 +129,7 @@ export async function CollectionDetailView({
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">{dict.nav.products}</h2>
           <div className="toolbar">
             <span className="eyebrow" style={{ margin: 0 }}>
               {countLabel}

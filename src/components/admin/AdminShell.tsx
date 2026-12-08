@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AdminSignOutButton } from "./AdminSignOutButton";
 
 export interface AdminNavSection {
@@ -60,9 +60,33 @@ export function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname() || "/admin";
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const [upcomingNotice, setUpcomingNotice] = useState<AdminNavSection | null>(
     null,
   );
+
+  useEffect(() => {
+    if (sidebarOpen) {
+      const firstLink =
+        sidebarRef.current?.querySelector<HTMLElement>("a[href]");
+      firstLink?.focus();
+    } else if (wasOpenRef.current) {
+      toggleButtonRef.current?.focus();
+    }
+    wasOpenRef.current = sidebarOpen;
+
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
 
   return (
     <div className="admin-layout">
@@ -76,6 +100,7 @@ export function AdminShell({
       ) : null}
 
       <aside
+        ref={sidebarRef}
         id="admin-sidebar"
         className="admin-sidebar"
         data-open={sidebarOpen}
@@ -121,6 +146,7 @@ export function AdminShell({
                   href={item.href}
                   className="admin-nav-item"
                   data-active={active}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => {
                     setUpcomingNotice(null);
                     setSidebarOpen(false);
@@ -146,6 +172,7 @@ export function AdminShell({
         <header className="admin-topbar">
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
             <button
+              ref={toggleButtonRef}
               type="button"
               className="admin-mobile-toggle"
               aria-expanded={sidebarOpen}

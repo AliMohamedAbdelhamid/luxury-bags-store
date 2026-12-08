@@ -25,24 +25,29 @@ export default async function AdminLoginPage({
 
   if (sessionLookup.status === "misconfigured") {
     return (
-      <div className="admin-auth-screen">
-        <div className="admin-auth-card">
-          <div>
-            <p className="eyebrow">Configuration Required</p>
-            <h1 className="admin-page-title">Admin Auth Not Configured</h1>
-            <p className="admin-page-subtitle">{sessionLookup.message}</p>
+      <>
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <main id="main-content" className="admin-auth-screen">
+          <div className="admin-auth-card">
+            <div>
+              <p className="eyebrow">Configuration Required</p>
+              <h1 className="admin-page-title">Admin Auth Not Configured</h1>
+              <p className="admin-page-subtitle">{sessionLookup.message}</p>
+            </div>
+            <div className="admin-alert" role="alert">
+              Configure <code>BETTER_AUTH_SECRET</code> (32+ random characters)
+              and <code>BETTER_AUTH_URL</code> in local <code>.dev.vars</code>{" "}
+              for Wrangler preview (or Cloudflare Worker secrets in production),
+              then restart preview.
+            </div>
+            <Link href="/" className="admin-storefront-link">
+              Back to Public Storefront
+            </Link>
           </div>
-          <div className="admin-alert" role="alert">
-            Configure <code>BETTER_AUTH_SECRET</code> (32+ random characters)
-            and <code>BETTER_AUTH_URL</code> in local <code>.dev.vars</code>{" "}
-            for Wrangler preview (or Cloudflare Worker secrets in production),
-            then restart preview.
-          </div>
-          <Link href="/" className="admin-storefront-link">
-            Back to Public Storefront
-          </Link>
-        </div>
-      </div>
+        </main>
+      </>
     );
   }
 
@@ -55,22 +60,27 @@ export default async function AdminLoginPage({
 
   if (access.status === "forbidden") {
     return (
-      <div className="admin-auth-screen">
-        <div className="admin-auth-card">
-          <div>
-            <p className="eyebrow">Access Denied</p>
-            <h1 className="admin-page-title">Administrator Role Required</h1>
-            <p className="admin-page-subtitle">
-              Your account ({access.session.user.email}) is signed in but does
-              not hold administrator privileges.
-            </p>
+      <>
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <main id="main-content" className="admin-auth-screen">
+          <div className="admin-auth-card">
+            <div>
+              <p className="eyebrow">Access Denied</p>
+              <h1 className="admin-page-title">Administrator Role Required</h1>
+              <p className="admin-page-subtitle">
+                Your account ({access.session.user.email}) is signed in but does
+                not hold administrator privileges.
+              </p>
+            </div>
+            <AdminSignOutButton className="button button-primary" />
+            <Link href="/" className="admin-storefront-link">
+              Return to Storefront
+            </Link>
           </div>
-          <AdminSignOutButton className="button button-primary" />
-          <Link href="/" className="admin-storefront-link">
-            Return to Storefront
-          </Link>
-        </div>
-      </div>
+        </main>
+      </>
     );
   }
 
@@ -80,24 +90,29 @@ export default async function AdminLoginPage({
       : null;
 
   return (
-    <div className="admin-auth-screen">
-      <div className="admin-auth-card">
-        <div>
-          <p className="eyebrow">Restricted Console</p>
-          <h1 className="admin-page-title">Admin Sign In</h1>
-          <p className="admin-page-subtitle">
-            Invite-only store administration. Public registration is disabled.
-          </p>
-        </div>
+    <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <main id="main-content" className="admin-auth-screen">
+        <div className="admin-auth-card">
+          <div>
+            <p className="eyebrow">Restricted Console</p>
+            <h1 className="admin-page-title">Admin Sign In</h1>
+            <p className="admin-page-subtitle">
+              Invite-only store administration. Public registration is disabled.
+            </p>
+          </div>
 
-        <AdminLoginForm nextPath={safeNext} initialError={initialError} />
+          <AdminLoginForm nextPath={safeNext} initialError={initialError} />
 
-        <div style={{ paddingTop: "0.25rem" }}>
-          <Link href="/" className="admin-storefront-link">
-            Back to Public Storefront
-          </Link>
+          <div style={{ paddingTop: "0.25rem" }}>
+            <Link href="/" className="admin-storefront-link">
+              Back to Public Storefront
+            </Link>
+          </div>
         </div>
-      </div>
-    </div>
+      </main>
+    </>
   );
 }

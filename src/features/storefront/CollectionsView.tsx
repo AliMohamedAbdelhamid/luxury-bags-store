@@ -34,6 +34,7 @@ export function CollectionsViewContent({
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">{dict.collections.title}</h2>
           {collections.length > 0 ? (
             <div className="grid-collections">
               {collections.map((collection) => (

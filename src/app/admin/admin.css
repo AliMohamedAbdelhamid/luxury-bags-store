@@ -72,6 +72,11 @@
   transition: background-color 150ms ease, color 150ms ease;
 }
 
+.admin-sidebar :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .admin-nav-item:hover {
   color: var(--ivory);
   background-color: rgba(245, 240, 232, 0.06);
@@ -1178,6 +1183,10 @@
   .admin-mobile-toggle {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
   }
 
   .admin-panels-grid,

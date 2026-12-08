@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AdminMediaLibraryItem, AdminMediaLibraryResult } from "@/lib/admin/media";
 import type { AdminSettingsMediaSummary } from "@/lib/admin/settings";
 import {
@@ -37,6 +37,13 @@ export function AdminMediaPickerModal({
   const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const queryKey = `${appliedQ.trim()}::${page}`;
   const loading = isOpen && loadedQueryKey !== queryKey && error === null;
@@ -82,15 +89,40 @@ export function AdminMediaPickerModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0]!;
+          const last = focusables[focusables.length - 1]!;
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previouslyFocused?.focus?.();
+    };
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -143,6 +175,7 @@ export function AdminMediaPickerModal({
 
   return (
     <div
+      ref={dialogRef}
       className="admin-modal-backdrop"
       role="dialog"
       aria-modal="true"
@@ -175,6 +208,7 @@ export function AdminMediaPickerModal({
               {uploading ? "Uploading..." : "+ Upload New"}
             </label>
             <button
+              ref={closeButtonRef}
               type="button"
               className="admin-btn-secondary"
               onClick={onClose}
@@ -192,9 +226,14 @@ export function AdminMediaPickerModal({
             setAppliedQ(q);
           }}
         >
+          <label htmlFor="admin-media-picker-search" className="sr-only">
+            Search Media Library
+          </label>
           <input
+            id="admin-media-picker-search"
             type="search"
             className="admin-input"
+            aria-label="Search Media Library by filename or alt text"
             placeholder="Search Media Library by filename or alt text..."
             value={q}
             onChange={(event) => setQ(event.target.value)}

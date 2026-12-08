@@ -69,6 +69,7 @@ export async function ProductsView({
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">{dict.products.title}</h2>
           <div className="toolbar">
             <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
               <span className="eyebrow" style={{ margin: 0 }}>

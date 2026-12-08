@@ -536,6 +536,7 @@ export function ProductImageLightbox({
                 type="button"
                 className="pdp-lightbox-thumb-btn"
                 data-active={idx === safeIndex}
+                aria-pressed={idx === safeIndex}
                 aria-label={`${dict.products.imagePreviewPrefix} ${idx + 1}`}
                 onClick={() => {
                   resetZoom();

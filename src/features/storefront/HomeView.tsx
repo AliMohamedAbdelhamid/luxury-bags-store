@@ -205,26 +205,29 @@ export function HomeViewContent({
               </div>
             </div>
             <div className="grid-categories">
-              {categoryEntries.map(([slug, count]) => (
-                <Link
-                  key={slug}
-                  href={localizePath(
-                    `/products?category=${encodeURIComponent(slug)}`,
-                    locale,
-                  )}
-                  className="category-pill"
-                >
-                  <span className="category-pill-name">
-                    {formatCategoryLabel(slug, locale)}
-                  </span>
-                  <span className="category-pill-count">
-                    {count}{" "}
-                    {count === 1
-                      ? dict.collections.pieceSingular
-                      : dict.collections.piecePlural}
-                  </span>
-                </Link>
-              ))}
+              {categoryEntries.map(([slug, count]) => {
+                const categoryLabel = formatCategoryLabel(slug, locale);
+                const unitLabel =
+                  count === 1
+                    ? dict.collections.pieceSingular
+                    : dict.collections.piecePlural;
+                return (
+                  <Link
+                    key={slug}
+                    href={localizePath(
+                      `/products?category=${encodeURIComponent(slug)}`,
+                      locale,
+                    )}
+                    className="category-pill"
+                    aria-label={`${categoryLabel}: ${count} ${unitLabel}`}
+                  >
+                    <span className="category-pill-name">{categoryLabel}</span>{" "}
+                    <span className="category-pill-count">
+                      {count} {unitLabel}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </section>

@@ -190,6 +190,7 @@ export function ProductDetailClient({
                     type="button"
                     className="pdp-thumb-btn"
                     data-active={isActive}
+                    aria-pressed={isActive}
                     aria-label={`${dict.products.imagePreviewPrefix} ${idx + 1}`}
                     onClick={() => {
                       if (isActive) {
@@ -272,6 +273,7 @@ export function ProductDetailClient({
                     type="button"
                     className="variant-chip"
                     data-active={variant.id === selectedVariant?.id}
+                    aria-pressed={variant.id === selectedVariant?.id}
                     onClick={() => handleSelectVariant(variant.id)}
                   >
                     <span
