@@ -45,6 +45,12 @@ export const ADMIN_NAV_SECTIONS: readonly AdminNavSection[] = [
     href: "/admin/settings",
     enabled: true,
   },
+  {
+    id: "account",
+    label: "Account & Security",
+    href: "/admin/account",
+    enabled: true,
+  },
 ];
 
 interface AdminShellProps {

@@ -10,13 +10,33 @@ import {
   MIN_ADMIN_PASSWORD_LENGTH,
   MIN_AUTH_SECRET_LENGTH,
 } from "./constants";
+import {
+  sendAuthVerificationEmail,
+  type EmailDeliveryEnv,
+} from "./email-delivery";
 
 export { MIN_ADMIN_PASSWORD_LENGTH, MIN_AUTH_SECRET_LENGTH };
 
-export interface AuthRuntimeEnv {
+export interface AuthRuntimeEnv extends EmailDeliveryEnv {
   DB: D1Database;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
+}
+
+export interface VerificationEmailSendInput {
+  user: {
+    id: string;
+    email: string;
+    name?: string | null;
+  };
+  url: string;
+  token: string;
+}
+
+export interface CreateAuthOptions {
+  enableNextCookies?: boolean;
+  sendVerificationEmail?: (input: VerificationEmailSendInput) => Promise<void>;
+  onVerificationDeliveryError?: (error: unknown) => void;
 }
 
 export class AuthConfigurationError extends Error {
@@ -76,7 +96,7 @@ export function resolveAuthRuntimeConfig(env: AuthRuntimeEnv): {
  * Public registration is disabled via both `emailAndPassword.disableSignUp` and a
  * defense-in-depth `databaseHooks.user.create.before` guard.
  */
-export function createAuth(env: AuthRuntimeEnv, options?: { enableNextCookies?: boolean }) {
+export function createAuth(env: AuthRuntimeEnv, options?: CreateAuthOptions) {
   if (!env.DB) {
     throw new AuthConfigurationError("Cloudflare D1 binding 'DB' is required for Better Auth.");
   }
@@ -106,6 +126,24 @@ export function createAuth(env: AuthRuntimeEnv, options?: { enableNextCookies?: 
       minPasswordLength: MIN_ADMIN_PASSWORD_LENGTH,
       maxPasswordLength: MAX_ADMIN_PASSWORD_LENGTH,
     },
+    emailVerification: {
+      sendVerificationEmail: async ({ user, url, token }) => {
+        try {
+          if (options?.sendVerificationEmail) {
+            await options.sendVerificationEmail({ user, url, token });
+            return;
+          }
+          await sendAuthVerificationEmail(env, {
+            to: user.email,
+            recipientName: user.name || "Store Admin",
+            verificationUrl: url,
+          });
+        } catch (error) {
+          options?.onVerificationDeliveryError?.(error);
+          throw error;
+        }
+      },
+    },
     user: {
       additionalFields: {
         role: {
@@ -114,6 +152,10 @@ export function createAuth(env: AuthRuntimeEnv, options?: { enableNextCookies?: 
           defaultValue: "user",
           input: false,
         },
+      },
+      changeEmail: {
+        enabled: true,
+        updateEmailWithoutVerification: false,
       },
     },
     session: {
@@ -128,6 +170,14 @@ export function createAuth(env: AuthRuntimeEnv, options?: { enableNextCookies?: 
       max: 10,
       customRules: {
         "/sign-in/email": {
+          window: 60,
+          max: 5,
+        },
+        "/change-password": {
+          window: 60,
+          max: 5,
+        },
+        "/change-email": {
           window: 60,
           max: 5,
         },

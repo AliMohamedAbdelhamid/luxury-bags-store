@@ -7,6 +7,7 @@ import {
   createAuth,
   type AppAuth,
   type AuthRuntimeEnv,
+  type CreateAuthOptions,
 } from "./config";
 
 export type AdminSessionResult = Awaited<ReturnType<AppAuth["api"]["getSession"]>>;
@@ -24,26 +25,41 @@ export class AdminAuthError extends Error {
 }
 
 /**
- * Resolves a request-scoped Better Auth instance from Cloudflare Worker runtime bindings.
+ * Resolves the request-scoped auth runtime environment from Cloudflare bindings with `process.env` fallback.
  */
-export async function getServerAuth(options?: { enableNextCookies?: boolean }): Promise<AppAuth> {
+export async function getAuthRuntimeEnv(): Promise<AuthRuntimeEnv> {
   const { env } = await getCloudflareContext({ async: true });
   const runtimeEnv = env as AuthRuntimeEnv & Record<string, unknown>;
+  const pickString = (
+    key:
+      | "BETTER_AUTH_SECRET"
+      | "BETTER_AUTH_URL"
+      | "RESEND_API_KEY"
+      | "EMAIL_FROM"
+      | "EMAIL_WEBHOOK_URL"
+      | "EMAIL_WEBHOOK_BEARER_TOKEN",
+  ): string | undefined =>
+    typeof runtimeEnv[key] === "string"
+      ? (runtimeEnv[key] as string)
+      : process.env[key];
 
-  return createAuth(
-    {
-      DB: runtimeEnv.DB,
-      BETTER_AUTH_SECRET:
-        typeof runtimeEnv.BETTER_AUTH_SECRET === "string"
-          ? runtimeEnv.BETTER_AUTH_SECRET
-          : process.env.BETTER_AUTH_SECRET,
-      BETTER_AUTH_URL:
-        typeof runtimeEnv.BETTER_AUTH_URL === "string"
-          ? runtimeEnv.BETTER_AUTH_URL
-          : process.env.BETTER_AUTH_URL,
-    },
-    options,
-  );
+  return {
+    DB: runtimeEnv.DB,
+    BETTER_AUTH_SECRET: pickString("BETTER_AUTH_SECRET"),
+    BETTER_AUTH_URL: pickString("BETTER_AUTH_URL"),
+    RESEND_API_KEY: pickString("RESEND_API_KEY"),
+    EMAIL_FROM: pickString("EMAIL_FROM"),
+    EMAIL_WEBHOOK_URL: pickString("EMAIL_WEBHOOK_URL"),
+    EMAIL_WEBHOOK_BEARER_TOKEN: pickString("EMAIL_WEBHOOK_BEARER_TOKEN"),
+  };
+}
+
+/**
+ * Resolves a request-scoped Better Auth instance from Cloudflare Worker runtime bindings.
+ */
+export async function getServerAuth(options?: CreateAuthOptions): Promise<AppAuth> {
+  const runtimeEnv = await getAuthRuntimeEnv();
+  return createAuth(runtimeEnv, options);
 }
 
 /**
